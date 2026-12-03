@@ -48,6 +48,7 @@ export const journeys = {
 };
 
 export const quizzes = [
+  {id:"stove-weight",title:"锅边样品标签",question:"捞出这锅米饭，应该用哪张标签记录样品？",options:["生米 · 干重","熟米饭 · 盛出后称重","只写一碗"],answer:1,node:"experiment",hint:"想想取样时米饭的状态，以及秤上放的是哪一份食物。"},
   {id:"egg",title:"餐盘里的积木",question:"鸡蛋里的蛋白质由什么组成？",options:["葡萄糖","氨基酸","脂肪酸"],answer:1,node:"amino",hint:"想想胃把长长的蛋白质链拆开后，得到哪些小分子。"},
   {id:"gut",title:"营养的下一站",question:"大部分营养素在哪里吸收？",options:["胃","大肠","小肠"],answer:2,node:"intestine",hint:"胃把食物混成食糜后，会把它送去哪里？"},
   {id:"control",title:"公平的对比",question:"想比较同重量的白米饭与糙米饭，应该怎么做？",options:["同时换米、换菜、改份量","只替换米饭，并保留熟米饭重量","用生糙米代替熟白米饭"],answer:1,node:"experiment",hint:"只让要观察的变量发生变化。"}

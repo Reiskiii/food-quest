@@ -3,6 +3,7 @@ import {stations} from "./world-layout.mjs";
 import {createProgress,createAgent,discover,experience} from "./state.mjs";
 import {createMealViews} from "./meal-views.mjs";
 import {createExplorationViews} from "./exploration-views.mjs";
+import {quizzes} from "./knowledge.mjs";
 import {el,button} from "./ui.mjs";
 
 const panel=document.querySelector("#panel");
@@ -74,7 +75,7 @@ function travel(id) {
   else open(id);
 }
 
-function open(id) {
+function open(id,prop) {
   const station=stations.find(item => item.id===id);
   if (!station) return;
   clearPanelWork();
@@ -88,18 +89,34 @@ function open(id) {
   content.replaceChildren();
   const plateName=state.meal.length?"你现在的餐盘":"第一份餐盘";
   const guidance={
-    fridge:"冰箱门上的便签写着今天的线索。先选一种食材，我们从它的成分查起。",
+    fridge:prop==="eggs"?"打开蛋盒看看。这枚生鸡蛋的食材卡写了哪些信息？":"冰箱门上的便签写着今天的线索。先选一种食材，我们从它的成分查起。",
     island:"在备餐台上改变一种食材的份量，哪一项营养数据会跟着变？",
     stove:"锅盖冒气啦。同一种食材，煮熟前后每百克的数据会一样吗？"
   };
   if(guidance[id])content.append(el("div","detective-note",el("strong","","蛋黄侦探"),el("p","",guidance[id])));
   if(id==="stove"){
+    const quiz=quizzes.find(q=>q.id==="stove-weight");
+    const investigation=el("section","card stack",el("h3","",quiz.question));
+    const options=el("div","chips"),answer=el("p","callout");
+    answer.setAttribute("role","status");
+    function reflect(){
+      const done=state.quiz[quiz.id]===true;
+      if(done)answer.textContent="✓ 已记入手账。记录生熟状态和可食重量，才能在实验台比较两份样品。";
+      for(const choice of options.children)choice.disabled=done;
+    }
+    quiz.options.forEach((text,i)=>options.append(button(text,()=>{
+      if(state.quiz[quiz.id]===true)return;
+      if(i!==quiz.answer){answer.textContent="蛋黄侦探："+quiz.hint;return;}
+      state.quiz[quiz.id]=true;discover(state,quiz.node,true);save();reward("锅边调查已记入探索手账");reflect();
+    },"chip")));
+    if(!state.quiz[quiz.id])answer.textContent="选一张适合这锅熟米饭的样品标签。";
+    reflect();investigation.append(options,answer);content.append(investigation);
     content.append(el("section","card stack",el("h3","","锅边调查"),el("p","","先记录食材的生熟状态，再做一次等重对照。你可以从食材冰箱挑选有独立记录的食物，也可以带着"+plateName+"去实验台。"),
       el("div","actions",button("去冰箱查看食材",()=>travel("fridge"),"primary"),button("去实验台比较",()=>travel("lab"),"chip"))));
   }else{
     const view=el("div","station-view");
     content.append(view);
-    views[id](view);
+    views[id](view,prop);
   }
   panel.scrollTop=0;
   document.querySelector("#close").focus({preventScroll:true});

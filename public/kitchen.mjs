@@ -1,4 +1,4 @@
-import {stations,solids,stationDistance,canStand,route} from "./world-layout.mjs";
+import {stations,solids,interactions,stationDistance,canStand,route} from "./world-layout.mjs";
 import {clamp,cameraBasis,orthoCamera,kitchenHalfHeight,sub,dot,rayBox} from "./math.mjs";
 import {makeRenderer} from "./render.mjs";
 import {kitchenArt} from "./kitchen-art.mjs";
@@ -9,6 +9,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
   const canvas=document.querySelector("#world");
   const renderer=makeRenderer(canvas,solids);
   const art=kitchenArt(),ground=renderer.upload(art.m),door=renderer.upload(art.door);
+  const curtain=renderer.upload(art.curtain),lid=renderer.upload(art.lid);
   const actor=Object.fromEntries(Object.entries(cast()).map(([name,mesh])=>[name,renderer.upload(mesh)]));
   const fridge=stations.find(s=>s.id==="fridge"),stove=stations.find(s=>s.id==="stove");
   const keys=new Set(),pointers=new Map();
@@ -78,7 +79,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
       const d=rayBox(origin,dir,[s.x-s.w/2,0,s.z-s.d/2],[s.x+s.w/2,s.y,s.z+s.d/2]);
       if(d<best){clicked=s;best=d;}
     }
-    if(clicked){if(stations.includes(clicked))travel(clicked);return;}
+    if(clicked){if(interactions.includes(clicked))travel(clicked);return;}
     const point={x:origin[0]+dir[0]*depth,z:origin[2]+dir[2]*depth};
     if(canStand(point.x,point.z)){
       const next=route(player,point);
@@ -156,7 +157,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
       const turn=Math.atan2(dx,dz)-player.angle;
       player.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*14);
     }
-    if(pending && now>=pending.time){const id=pending.station.id;pending=null;open(id);}
+    if(pending && now>=pending.time){const s=pending.station;pending=null;open(s.stationId??s.id,s.prop);}
     // Walk in the player's footsteps around counters and chairs.
     const tail=trail.at(-1);
     if(!tail || Math.hypot(player.x-tail.x,player.z-tail.z)>.15)trail.push({x:player.x,z:player.z});
@@ -174,14 +175,14 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     }
     doorAngle+=((now<doorUntil?1.12:0)-doorAngle)*(1-Math.exp(-dt*8));
     let next=null,dist=0.95;
-    for(const s of stations){
+    for(const s of interactions){
       const d=stationDistance(player.x,player.z,s);
       if(d<dist){next=s;dist=d;}
     }
     if(next!==near){
       near=next;label.hidden=!near;
-      if(near)label.textContent=near.name+" · E 调查";
-      nearby(near?.id??null);
+      if(near)label.textContent=near.name+" · E "+(near.action??"调查");
+      nearby(near?.stationId??near?.id??null);
     }
     const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const damping=1-Math.exp(-dt*5);
@@ -192,7 +193,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     width=height*aspect;
     basis=cameraBasis(target,camera.yaw,camera.pitch);
     if(near){
-      const relative=sub([near.x,near.y+0.32,near.z],target);
+      const relative=sub([near.x+(near.prop==="plate"?1.04:near.prop==="lid"?-.48:0),near.y+0.32,near.z],target);
       label.style.left=clamp((dot(relative,basis.right)/width+1)*50,13,87)+"%";
       label.style.top=clamp((1-dot(relative,basis.up)/height)*50,16,82)+"%";
     }
@@ -200,7 +201,10 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     const hop=pose.kind==="reward"&&pose.until>now?Math.abs(Math.sin((pose.until-now)*7))*.26:0;
     const bob=.014*Math.sin(now*3)+.033*Math.abs(swing)+hop;
     const yaw=player.angle,cs=Math.cos(yaw),sn=Math.sin(yaw);
-    const parts=[[ground],[door,fridge.x-fridge.w*.5+.04,0,fridge.z+fridge.d*.5,-doorAngle],
+    const lidAge=3.2-(stoveSteamUntil-now);
+    const lift=stoveSteamUntil>now?Math.min(1,lidAge/.34,(3.2-lidAge)/.54):0;
+    const parts=[[ground],[lid,stove.x-.48-lift*.16,1.813+.36*lift,stove.z-.05*lift],
+      [curtain,-3.55,3.64,-4.89+.023*Math.sin(now*1.15),.008*Math.sin(now*1.15)],[door,fridge.x-fridge.w*.5+.04,0,fridge.z+fridge.d*.5,-doorAngle],
       [actor.liu,player.x,bob,player.z,yaw],
       [actor.egg,detective.x,.018*Math.sin(now*3.4)+hop*.45,detective.z,detective.angle]];
     for(const sign of [-1,1]){

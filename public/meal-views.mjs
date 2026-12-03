@@ -47,7 +47,8 @@ export function createMealViews(ctx) {
     }
   }
 
-  function renderFridge(root) {
+  function renderFridge(root,prop) {
+    if(prop==="eggs"){selected="eggs";filter=foodById[selected].category;search="";}
     const input = el("input");
     input.type = "search";
     input.placeholder = "搜索食材或记录名称";

@@ -1,11 +1,12 @@
 import {Mesh} from "./render.mjs";
 import {stations,furniture} from "./world-layout.mjs";
-import {sidePantry,islandDetails,labDetails,boardDetails} from "./kitchen-dressing.mjs";
+import {sidePantry,boardDetails} from "./kitchen-dressing.mjs";
 import {paint,placed,carved,plant,cup,vessel,cabinetry} from "./miniatures.mjs";
 import {sink,oven,rangeHood,toolRail,dining,refrigerator} from "./room-furniture.mjs";
+import {produce,pantryCart,washing,preparation,seasonings,mealSamples,sideboard} from "./still-life.mjs";
 const {milk,cream,sage,olive,oak,walnut,brass,rose}=paint;
 
-function windowView(m,x){
+function windowView(m,curtain,x){
   const z=-5.13;
   carved(m,x,2.65,z,3.68,2.02,.16,.063,walnut);
   m.box(x,2.65,z+.093,3.51,1.85,.064,"#c6ddcf");
@@ -21,8 +22,8 @@ function windowView(m,x){
   for(const dy of [-.95,.15,.95])m.box(x,2.65+dy,z+.20,3.57,.075,.075,milk);
   carved(m,x,1.67,z+.17,3.90,.11,.50,.058,oak);
   for(let i=0;i<13;i++){
-    const xx=x+(i-6)*.289;m.box(xx,3.64,z+.24,.288,.23,.09,i%2?cream:sage);
-    m.orb(xx,3.53,z+.24,.286,.17,.09,i%2?cream:sage,0,12,7);
+    const xx=(i-6)*.289;curtain.box(xx,0,0,.288,.23,.09,i%2?cream:sage);
+    curtain.orb(xx,-.11,0,.286,.17,.09,i%2?cream:sage,0,12,7);
   }
   plant(m,x+1.46,1.728,z+.22,.53);
 }
@@ -64,7 +65,7 @@ function frame(m,s){
   }
   plant(m,s.x+.96,1.32,s.z,.68);
 }
-function shell(m){
+function shell(m,curtain){
   m.box(0,-.551,0,38,.020,36,"#f5ebd9");
   carved(m,0,-.31,0,14.36,.40,10.94,.20,"#936c4d");
   carved(m,0,-.117,0,14.31,.13,10.90,.14,"#d4aa78");
@@ -92,7 +93,7 @@ function shell(m){
     if(x>6.89)continue;
     m.box(x,.24+j*.30,-5.248,.44,.29,.035,["#d9ddbd","#e2e4cb","#d2d9ba"][(i+j)%3]);
   }
-  windowView(m,-3.55);
+  windowView(m,curtain,-3.55);
   sidePantry(m);
   const clock=new Mesh();
   clock.orb(0,0,0,.83,.83,.105,walnut,0,36,18);
@@ -110,31 +111,29 @@ function shell(m){
     m.box(-5.15,.041,1.43+side*(1.19-i*.086),.96,.008,.028,i===1?rose:milk);
 }
 export function kitchenArt(){
-  const m=new Mesh(),door=new Mesh();shell(m);
+  const m=new Mesh(),door=new Mesh(),lid=new Mesh(),curtain=new Mesh();shell(m,curtain);
   const find=id=>furniture.find(s=>s.id===id);
-  const s=find("sink");sink(m,s.x,s.z);
+  const s=find("sink");sink(m,s.x,s.z);washing(m,s.x,s.z);
   const corner=find("corner");cabinetry(m,corner.x,corner.z,corner.w,corner.d,sage);
   plant(m,corner.x,1.32,corner.z,.9);
-  const p=find("pantry");cabinetry(m,p.x,p.z,p.w,p.d,cream);cup(m,p.x,1.32,p.z+.25,rose);
+  pantryCart(m,find("cart"));sideboard(m,find("sideboard"));
   for(const s of stations){
-    if(s.id==="fridge"){refrigerator(m,door,s);continue;}
-    if(s.id==="stove"){oven(m,s.x,s.z);rangeHood(m,s.x,-5.24);continue;}
+    if(s.id==="fridge"){refrigerator(m,door,s);produce(m,s.x+.21,2.641,s.z+.04);continue;}
+    if(s.id==="stove"){oven(m,lid,s.x,s.z);rangeHood(m,s.x,-5.24);continue;}
     if(s.id==="island"||s.id==="lab"){
       cabinetry(m,s.x,s.z,s.w,s.d,s.id==="island"?sage:cream);
-      const detail=new Mesh();
       if(s.id==="island") {
-        islandDetails(detail,{x:0,z:0});toolRail(m,s.x,-5.01);
+        preparation(m,s.x,s.z);seasonings(m,s.x,s.z);toolRail(m,s.x,-5.01);
         carved(m,s.x,3.04,-4.98,3.0,.103,.56,.05,oak);
         for(let i=0;i<4;i++)vessel(m,s.x-.99+i*.42,3.10,-4.96,.16,.22+(i%2)*.09,[rose,milk,sage,cream][i]);
         plant(m,s.x+.99,3.10,-4.98,.57);
-      }else labDetails(detail,{x:0,z:0});
-      placed(m,detail,s.x,.21,s.z);
+      }else mealSamples(m,s.x,s.z);
       continue;
     }
     frame(m,s);
   }
   dining(m,find("table"),[find("chair1"),find("chair2")]);
   const fern=find("fern");plant(m,fern.x,.025,fern.z,1.58);
-  return {m,door};
+  return {m,door,curtain,lid};
 }
 
