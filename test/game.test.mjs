@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {foods, foodById, nutrients} from "../public/foods.mjs";
 import {nutrition, compareMeals,validMeal} from "../public/nutrition.mjs";
-import {canStand, route, stationDistance, stations} from "../public/world-layout.mjs";
+import {canStand, route, stationDistance, stations, furniture} from "../public/world-layout.mjs";
 import {readProgress,createProgress,discover,nextSuggestion,createAgent} from "../public/state.mjs";
 
 test("USDA seed records have distinct source IDs, nine food groups, and explicit nulls", () => {
@@ -31,9 +31,9 @@ test("nutrition preserves missing, zero, weights and a controlled rice substitut
 });
 
 test("every station is reachable from spawn and from other stations without crossing furniture", () => {
-  const spawn={x:.65,z:3.15};
+  const spawn={x:-.48,z:2.68};
   const starts=[spawn,...stations.map(station => route(spawn,station,station).at(-1))];
-  assert.equal(canStand(0,.1),false);
+  for(const item of [...stations,...furniture]) assert.equal(canStand(item.x,item.z),false,item.id);
   assert.equal(canStand(7,0),false);
   for (const start of starts) for (const goal of stations) {
     const path=route(start,goal,goal);

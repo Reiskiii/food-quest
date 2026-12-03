@@ -90,7 +90,7 @@ export function createMealViews(ctx) {
     input.addEventListener("input",() => { search=input.value; draw(); });
     const starter = button("收集米饭、鸡蛋和西兰花",() => { demoFoods.forEach(collect); draw(); showDetail(); });
     root.append(el("div","split",el("div","stack",input,tabs,list),detail),
-      el("div","actions",starter,button("去料理岛台",() => travel("island"),"primary")));
+      el("div","actions",starter,button("去料理备餐台",() => travel("island"),"primary")));
     showDetail();
     draw();
   }
@@ -220,8 +220,8 @@ export function createMealViews(ctx) {
       const fiber=comparison.fiber;
       const strongestA=foodById[fiber.a.sources[0]?.id]?.name;
       const strongestB=foodById[fiber.b.sources[0]?.id]?.name;
-      summary.textContent=!changed ? "芽芽：先在餐盘 B 改一个变量，我再和你一起读结果。"
-        : "芽芽：这次纤维差为 "+(fiber.diff===null?"未知":fmt(fiber.diff)+" g")+"。A 的主要纤维来源是"+(strongestA??"未知")+"，B 的是"+(strongestB??"未知")+"。";
+      summary.textContent=!changed ? "蛋黄侦探：先在餐盘 B 改一个变量，我再和你一起读结果。"
+        : "蛋黄侦探：这次纤维差为 "+(fiber.diff===null?"未知":fmt(fiber.diff)+" g")+"。A 的主要纤维来源是"+(strongestA??"未知")+"，B 的是"+(strongestB??"未知")+"。";
       const record=button(selectedHistory ? "已保存实验 ✓" : "保存实验",() => {
         state.history.unshift({id:Date.now(),a:copyMeal(baseline),b:copyMeal(draft),guess:guess.trim()});
         state.history=state.history.slice(0,40);
@@ -232,7 +232,7 @@ export function createMealViews(ctx) {
       },"primary");
       record.disabled=!changed || !draft.length || selectedHistory!==null;
       const live = el("div","stack");
-      const ask=button("请芽芽用直答解释",() => {
+      const ask=button("请蛋黄侦探用直答解释",() => {
         const describe = meal => meal.map(row => foodById[row.id].name+" "+row.grams+"g").join("、").slice(0,180);
         const query="A "+describe(baseline)+"；B "+describe(draft)+"；已计算的膳食纤维差 "+fmt(fiber.diff)+"g。解释可能原因并给一个控制变量建议。";
         remoteAsk(query,live,ask);

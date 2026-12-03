@@ -54,7 +54,7 @@ export function nextSuggestion(state, active) {
   const rice = state.meal.some(row => ["rice","brown"].includes(foodById[row.id].group)) || state.meal.length > 0;
   const suggestions = [
     {id:"collect",station:"fridge",prompt:"先打开冰箱，挑三种你想放进餐盘的食材。",when:!state.pantry.length},
-    {id:"assemble",station:"island",prompt:"把选好的食材放上岛台。改变一份的重量，看看餐盘数据如何变化。",when:state.pantry.length && !state.meal.length},
+    {id:"assemble",station:"island",prompt:"把选好的食材放上备餐台。改变一份的重量，看看餐盘数据如何变化。",when:state.pantry.length && !state.meal.length},
     {id:"compare",station:"lab",prompt:rice ? "餐盘准备好了！如果只换一种食材，膳食纤维会怎么变化？" : "只改变一个变量，看看两份餐盘有什么不同。",when:state.meal.length && !state.history.length},
     {id:"body",station:"body",prompt:egg ? "鸡蛋的蛋白质进入身体后，在哪里进一步分解和吸收？" : "跟着刚刚这顿饭走一遍，看看小肠如何吸收营养。",when:state.history.length && !state.tours.length},
     {id:"source",station:"stars",prompt:"把刚才的发现连进星图，再问我一个你想查证的问题。",when:state.tours.length && !state.investigations},

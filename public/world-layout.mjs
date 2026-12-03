@@ -1,16 +1,28 @@
-export const bounds = { x:7,z:5.3 };
-export const radius = 0.29;
-export const stations = [
-  {id:"fridge",name:"食材冰箱",sub:"探索食物",icon:"✿",x:-5.6,z:-3.35,w:1.65,d:1.4,y:2.8,color:"#a9c9e8"},
-  {id:"island",name:"中央料理岛台",sub:"把食物放上餐盘",icon:"◉",x:0,z:0.1,w:3.3,d:1.85,y:1.53,color:"#eabbcb"},
-  {id:"lab",name:"营养实验台",sub:"比较两份餐盘",icon:"◇",x:5.6,z:-3.25,w:1.8,d:1.6,y:1.64,color:"#b9d1ac"},
-  {id:"body",name:"人体探索墙",sub:"追踪消化与吸收",icon:"♡",x:0,z:-4.15,w:2.6,d:0.8,y:2.55,color:"#f2d994"},
-  {id:"stars",name:"知识星图墙",sub:"调查营养问题",icon:"✦",x:5.3,z:2.65,w:2.25,d:0.8,y:2.55,color:"#a9c9e8"},
-  {id:"tasks",name:"今日任务板",sub:"挑战与探索手账",icon:"▤",x:-5.68,z:2.23,w:1.55,d:1.12,y:2.1,color:"#f2d994"}
+export const bounds={x:7,z:5.3};
+export const radius=.29;
+export const stations=[
+  {id:"fridge",name:"食材冰箱",sub:"探索食物",icon:"❄",x:-6.04,z:-2.66,w:1.68,d:1.56,y:2.78},
+  {id:"island",name:"料理备餐台",sub:"把食物放上餐盘",icon:"◉",x:-.24,z:-4.42,w:3.11,d:1.55,y:1.67},
+  {id:"stove",name:"搪瓷炉灶",sub:"锅边的小调查",icon:"♨",x:2.53,z:-4.42,w:2.35,d:1.55,y:2.05},
+  {id:"lab",name:"营养实验台",sub:"比较两份餐盘",icon:"◇",x:-.62,z:-.10,w:2.36,d:1.36,y:1.65},
+  {id:"body",name:"人体探索墙",sub:"追踪消化与吸收",icon:"♡",x:-6.63,z:.69,w:.68,d:2.04,y:2.73},
+  {id:"stars",name:"知识星图墙",sub:"调查营养问题",icon:"✦",x:5.32,z:-4.57,w:2.95,d:1.28,y:2.72},
+  {id:"tasks",name:"今日任务板",sub:"挑战与探索手账",icon:"▤",x:-6.61,z:3.55,w:.72,d:1.75,y:2.7}
 ];
+export const furniture=[
+  {id:"sink",x:-3.59,z:-4.42,w:3.45,d:1.55,y:1.9},
+  {id:"corner",x:-6.07,z:-4.51,w:1.57,d:1.44,y:1.32},
+  {id:"pantry",x:-6.41,z:-.95,w:.95,d:1.58,y:1.39},
+  {id:"table",x:2.79,z:2.48,w:2.20,d:2.20,y:1.85},
+  {id:"chair1",x:1.50,z:2.93,w:.84,d:.86,y:1.45,angle:1.90},
+  {id:"chair2",x:3.72,z:3.58,w:.86,d:.86,y:1.45,angle:-2.55},
+  {id:"fern",x:5.93,z:4.27,w:.80,d:.80,y:1.55}
+];
+export const solids=[...stations,...furniture];
+
 export function canStand(x,z) {
   if (Math.abs(x)>bounds.x-radius || Math.abs(z)>bounds.z-radius) return false;
-  return stations.every(s=>{
+  return solids.every(s=>{
     const dx=Math.max(Math.abs(x-s.x)-s.w/2,0), dz=Math.max(Math.abs(z-s.z)-s.d/2,0);
     return Math.hypot(dx,dz)>=radius;
   });
@@ -21,7 +33,9 @@ export function stationDistance(x,z,s) {
 const step=0.35;
 export function route(start,goal,station=null) {
   if(!canStand(start.x,start.z)) return null;
-  if(station && stationDistance(start.x,start.z,station)<=0.7) return [];
+  const closestTarget=(x,z)=>!station || stations.every(other=>other===station ||
+    stationDistance(x,z,other)>=stationDistance(x,z,station)-1e-5);
+  if(station && stationDistance(start.x,start.z,station)<=0.7 && closestTarget(start.x,start.z)) return [];
   const key=(x,z)=>x+","+z;
   const distance=(x,z)=>station?stationDistance(x,z,station):Math.hypot(x-goal.x,z-goal.z);
   const score=node=>node.cost+distance(node.x*step,node.z*step)/step;
@@ -31,7 +45,7 @@ export function route(start,goal,station=null) {
     open.sort((a,b)=>score(b)-score(a));
     const current=open.pop();
     if(best.get(key(current.x,current.z))!==current) continue;
-    if((current.prev || !station) && distance(current.x*step,current.z*step)<(station?0.7:0.29)) {
+    if((current.prev || !station) && distance(current.x*step,current.z*step)<(station?0.7:0.29) && closestTarget(current.x*step,current.z*step)) {
       const points=[];
       for(let item=current;item.prev;item=item.prev) points.push({x:item.x*step,z:item.z*step});
       return points.reverse();

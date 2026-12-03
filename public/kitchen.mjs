@@ -1,16 +1,23 @@
-import {stations,stationDistance,canStand,route} from "./world-layout.mjs";
+import {stations,solids,stationDistance,canStand,route} from "./world-layout.mjs";
 import {clamp,cameraBasis,orthoCamera,sub,dot,rayBox} from "./math.mjs";
 import {makeRenderer} from "./render.mjs";
-import {kitchenArt,actorsArt} from "./kitchen-art.mjs";
+import {kitchenArt} from "./kitchen-art.mjs";
+
+import {cast} from "./characters.mjs";
 
 export function startKitchen({open,nearby,message,paused,canceled}){
   const canvas=document.querySelector("#world");
-  const renderer=makeRenderer(canvas);
-  const art=kitchenArt(), ground=renderer.upload(art.m), back=renderer.upload(art.back), side=renderer.upload(art.side);
-  const keys=new Set(), pointers=new Map();
-  const player={x:0.65,z:3.15,angle:0,moving:false,running:false}, sprout={x:1.45,z:3.6};
-  const initial={yaw:0.55,pitch:0.66,zoom:1};
-  const camera={...initial}, target=[0,1.04,0];
+  const renderer=makeRenderer(canvas,solids);
+  const art=kitchenArt(),ground=renderer.upload(art.m),door=renderer.upload(art.door);
+  const actor=Object.fromEntries(Object.entries(cast()).map(([name,mesh])=>[name,renderer.upload(mesh)]));
+  const fridge=stations.find(s=>s.id==="fridge"),stove=stations.find(s=>s.id==="stove");
+  const keys=new Set(),pointers=new Map();
+  const player={x:-.48,z:2.68,angle:.40,moving:false,running:false};
+  const detective={x:-1.40,z:2.95,angle:.28};
+  const trail=[{x:player.x,z:player.z}];
+  const initial={yaw:.68,pitch:.59,zoom:1};
+  const camera={...initial},target=[0,1.07,0];
+  let pending=null,doorAngle=0,doorUntil=0,respondUntil=0;
   const pose={kind:"idle",until:0};
   const joystick=document.querySelector("#joystick");
   const stick={x:0,z:0,id:null};
@@ -31,20 +38,23 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     else message("这条路暂时走不通。");
   }
   function interact(s){
-    pose.kind="interact";
-    pose.until=now+0.45;
-    path=[];
-    goal=null;
-    open(s.id);
+    if(pending||paused())return;
+    keys.clear();path=[];goal=null;
+    pose.kind="interact";pose.until=now+.65;
+    respondUntil=now+2.8;
+    if(s.id==="fridge")doorUntil=now+2.2;
+    if(s.id==="stove")stoveSteamUntil=now+3.2;
+    pending={station:s,time:now+.54};
   }
+  let stoveSteamUntil=0;
   label.onclick=()=>{if(near)interact(near);};
   addEventListener("keydown",event=>{
-    if(paused()||event.metaKey||event.ctrlKey||event.altKey)return;
+    if(paused()||pending||event.metaKey||event.ctrlKey||event.altKey)return;
     const key=event.key.toLowerCase();
-    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift","f"].includes(key)){
+    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift","f","e"].includes(key)){
       event.preventDefault();
       keys.add(key);
-      if(key==="f"&&near&&!event.repeat)interact(near);
+      if((key==="e"||key==="f")&&near&&!event.repeat)interact(near);
     }
   });
   addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
@@ -64,11 +74,11 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     const dir=basis.back.map(v=>-v);
     const depth=-origin[1]/dir[1];
     let clicked=null,best=depth;
-    for(const s of stations){
+    for(const s of solids){
       const d=rayBox(origin,dir,[s.x-s.w/2,0,s.z-s.d/2],[s.x+s.w/2,s.y,s.z+s.d/2]);
       if(d<best){clicked=s;best=d;}
     }
-    if(clicked){travel(clicked);return;}
+    if(clicked){if(stations.includes(clicked))travel(clicked);return;}
     const point={x:origin[0]+dir[0]*depth,z:origin[2]+dir[2]*depth};
     if(canStand(point.x,point.z)){
       const next=route(player,point);
@@ -79,7 +89,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     if(paused() || (e.pointerType==="mouse" && e.button!==0 && e.button!==2))return;
     if(!pointers.size)gesture=false;
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,orbit:e.button===2||e.pointerType==="touch",button:e.button});
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,orbit:true,button:e.button});
     if(pointers.size>1)gesture=true;
   });
   canvas.addEventListener("pointermove",e=>{
@@ -92,8 +102,8 @@ export function startKitchen({open,nearby,message,paused,canceled}){
       const next=Math.hypot(e.clientX-other.x,e.clientY-other.y);
       if(next>10&&old>10)camera.zoom=clamp(camera.zoom*old/next,0.46,1.5);
     }else if(p.orbit&&(gesture||Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>5)){
-      camera.yaw-=dx*0.008;
-      camera.pitch=clamp(camera.pitch+dy*0.006,0.39,1.25);
+      camera.yaw=clamp(camera.yaw-dx*.006,.18,1.24);
+      camera.pitch=clamp(camera.pitch+dy*0.006,0.43,.88);
       gesture=true;
     }
     p.x=e.clientX;p.y=e.clientY;
@@ -121,7 +131,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     const dt=clamp((stamp-last)/1000,0,0.04);
     last=stamp;now=stamp/1000;
     let dx=0,dz=0;
-    if(!paused()){
+    if(!paused()&&!pending){
       const ux=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"))+stick.x;
       const uz=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"))+stick.z;
       if(ux||uz){
@@ -146,11 +156,23 @@ export function startKitchen({open,nearby,message,paused,canceled}){
       const turn=Math.atan2(dx,dz)-player.angle;
       player.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*14);
     }
-    const follow=Math.hypot(player.x-sprout.x,player.z-sprout.z);
-    if(follow>1.1){
-      sprout.x+=(player.x-sprout.x)*Math.min(1,dt*3.6/follow);
-      sprout.z+=(player.z-sprout.z)*Math.min(1,dt*3.6/follow);
+    if(pending && now>=pending.time){const id=pending.station.id;pending=null;open(id);}
+    // Walk in the player's footsteps around counters and chairs.
+    const tail=trail.at(-1);
+    if(!tail || Math.hypot(player.x-tail.x,player.z-tail.z)>.15)trail.push({x:player.x,z:player.z});
+    let waypoint=trail[0];
+    if(waypoint && (trail.length>7 || Math.hypot(player.x-detective.x,player.z-detective.z)>1.18)){
+      const dx=waypoint.x-detective.x,dz=waypoint.z-detective.z,dist=Math.hypot(dx,dz);
+      const step=Math.min(1,dt*5.4/Math.max(.001,dist));
+      if(canStand(detective.x+dx*step,detective.z+dz*step)){detective.x+=dx*step;detective.z+=dz*step;}
+      if(dist<.17)trail.shift();
     }
+    const look=respondUntil>now ? player : trail.length>7 ? trail[0] : null;
+    if(look){
+      const turn=Math.atan2(look.x-detective.x,look.z-detective.z)-detective.angle;
+      detective.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*9);
+    }
+    doorAngle+=((now<doorUntil?1.12:0)-doorAngle)*(1-Math.exp(-dt*8));
     let next=null,dist=0.95;
     for(const s of stations){
       const d=stationDistance(player.x,player.z,s);
@@ -158,15 +180,15 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     }
     if(next!==near){
       near=next;label.hidden=!near;
-      if(near)label.textContent=near.icon+" "+near.name+" · F";
+      if(near)label.textContent=near.name+" · E 调查";
       nearby(near?.id??null);
     }
     const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const damping=1-Math.exp(-dt*5);
-    const followWeight=aspect<0.9?0.67:0.29;
+    const followWeight=Math.max(0,1-camera.zoom)*.9;
     const desired=[player.x*followWeight,1.04,player.z*followWeight];
     for(let i=0;i<3;i++)target[i]+=(desired[i]-target[i])*damping;
-    height=Math.max(7.45,8.6/Math.max(aspect,0.63))*camera.zoom;
+    height=Math.max(6.70,9.38/aspect)*camera.zoom;
     width=height*aspect;
     basis=cameraBasis(target,camera.yaw,camera.pitch);
     if(near){
@@ -174,10 +196,25 @@ export function startKitchen({open,nearby,message,paused,canceled}){
       label.style.left=clamp((dot(relative,basis.right)/width+1)*50,13,87)+"%";
       label.style.top=clamp((1-dot(relative,basis.up)/height)*50,16,82)+"%";
     }
-    const parts=[ground];
-    if(basis.back[2]>0.04)parts.push(back);
-    if(basis.back[0]>0.04)parts.push(side);
-    renderer.draw(orthoCamera(basis,width,height),parts,actorsArt(player,sprout,now,near,pose));
+    const swing=player.moving?Math.sin(now*(player.running?13:9)):0;
+    const hop=pose.kind==="reward"&&pose.until>now?Math.abs(Math.sin((pose.until-now)*7))*.26:0;
+    const bob=.014*Math.sin(now*3)+.033*Math.abs(swing)+hop;
+    const yaw=player.angle,cs=Math.cos(yaw),sn=Math.sin(yaw);
+    const parts=[[ground],[door,fridge.x-fridge.w*.5+.04,0,fridge.z+fridge.d*.5,-doorAngle],
+      [actor.liu,player.x,bob,player.z,yaw],
+      [actor.egg,detective.x,.018*Math.sin(now*3.4)+hop*.45,detective.z,detective.angle]];
+    for(const sign of [-1,1]){
+      const limb=(mesh,x,y,z)=>parts.push([mesh,player.x+cs*x+sn*z,y,player.z-sn*x+cs*z,yaw]);
+      limb(actor.leg,sign*.20,hop+Math.max(0,swing*sign)*.065,sign*swing*.13);
+      limb(actor.arm,sign*.446,bob+(pose.kind==="interact"&&pose.until>now&&sign===1?.10:0),-sign*swing*.115);
+    }
+    const count=stoveSteamUntil>now?4:2;
+    for(let i=0;i<count;i++){
+      const t=(now*.65+i/count)%1;
+      if(t>.88)continue;
+      parts.push([actor.steam,stove.x-.48+.10*Math.sin(i*3+t*3),1.97+t*.49,stove.z+.05*Math.cos(i),t*1.4]);
+    }
+    renderer.draw(orthoCamera(basis,width,height),parts,player,detective);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

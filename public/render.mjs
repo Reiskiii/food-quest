@@ -61,7 +61,7 @@ export class Mesh {
   }
 }
 
-export function makeRenderer(canvas) {
+export function makeRenderer(canvas,solids) {
   const gl=canvas.getContext("webgl",{alpha:false,antialias:true});
   if(!gl) throw Error("设备无法启用 WebGL。");
   const compile=(type,source)=>{
@@ -72,10 +72,53 @@ export function makeRenderer(canvas) {
     return shader;
   };
   const program=gl.createProgram();
-  gl.attachShader(program,compile(gl.VERTEX_SHADER,
-    "attribute vec3 p; attribute vec3 c; uniform mat4 view; varying vec3 color; void main(){color=c; gl_Position=view*vec4(p,1.0);}"));
-  gl.attachShader(program,compile(gl.FRAGMENT_SHADER,
-    "precision mediump float; varying vec3 color; void main(){gl_FragColor=vec4(color,1.0);}"));
+  const fixed=n=>Number(n).toFixed(3);
+  const occluders=solids.map(s=>
+    "shade=max(shade,boxShadow(w.xz,vec2("+fixed(s.x)+","+fixed(s.z)+"),vec2("+fixed(s.w*.49)+","+fixed(s.d*.49)+")));"
+  ).join("\n");
+  gl.attachShader(program,compile(gl.VERTEX_SHADER,`
+    attribute vec3 p,c;
+    uniform mat4 view;
+    uniform vec4 pose;
+    varying vec3 w,color;
+    void main(){
+      float cs=cos(pose.w),sn=sin(pose.w);
+      w=pose.xyz+vec3(cs*p.x+sn*p.z,p.y,-sn*p.x+cs*p.z);
+      color=c;gl_Position=view*vec4(w,1.);
+    }`));
+  gl.attachShader(program,compile(gl.FRAGMENT_SHADER,`
+    precision highp float;
+    varying vec3 w,color;
+    uniform vec4 feet;
+    float boxShadow(vec2 p,vec2 center,vec2 radius){
+      vec2 d=max(abs(p-center-vec2(.08,.08))-radius,0.);
+      return exp(-length(d)*4.4);
+    }
+    void main(){
+      vec3 c=color;
+      if(w.y<-.52){
+        vec2 d=max(abs(w.xz-vec2(.18,.22))-vec2(7.1,5.37),0.);
+        float occlusion=exp(-dot(d,d)*2.8);
+        gl_FragColor=vec4(mix(vec3(.959,.922,.850),vec3(.76,.665,.545),occlusion*.62),1.);
+        return;
+      }
+      if(w.y<.08 && w.y>-.032){
+        float shade=0.;
+        ${occluders}
+        shade=max(shade,exp(-3.*dot((w.xz-feet.xy)/vec2(.50,.39),(w.xz-feet.xy)/vec2(.50,.39))));
+        shade=max(shade,exp(-3.*dot((w.xz-feet.zw)/vec2(.43,.35),(w.xz-feet.zw)/vec2(.43,.35))));
+        c*=mix(vec3(1.),vec3(.76,.72,.66),shade);
+      }
+      // Project the same six window panes onto the floorboards and worktop.
+      float distance=w.z+5.10;
+      vec2 pane=vec2(w.x+.39*distance+3.55,w.y+.70*distance-2.65);
+      vec2 pen=vec2(.065+.025*max(distance,0.));
+      vec2 edge=1.-smoothstep(vec2(1.72,.90)-pen,vec2(1.72,.90)+pen,abs(pane));
+      float muntin=smoothstep(.035,.095,min(abs(pane.x-.58),abs(pane.x+.58)))*smoothstep(.025,.09,abs(pane.y-.15));
+      float sun=edge.x*edge.y*muntin*step(.25,distance);
+      c=mix(c,vec3(1.,.945,.79),sun*.39);
+      gl_FragColor=vec4(c,1.);
+    }`));
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
@@ -83,7 +126,7 @@ export function makeRenderer(canvas) {
   const p=gl.getAttribLocation(program,"p"),c=gl.getAttribLocation(program,"c"),view=gl.getUniformLocation(program,"view");
   gl.enableVertexAttribArray(p);
   gl.enableVertexAttribArray(c);
-  const dynamic=gl.createBuffer();
+  const pose=gl.getUniformLocation(program,'pose'),feet=gl.getUniformLocation(program,'feet');
   function upload(mesh,buffer=gl.createBuffer(),usage=gl.STATIC_DRAW){
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh.values),usage);
@@ -91,15 +134,17 @@ export function makeRenderer(canvas) {
   }
   return {
     upload,
-    draw(matrix,parts,actors){
+    draw(matrix,parts,player,detective){
       const dpr=Math.min(devicePixelRatio||1,2);
       const w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl.viewport(0,0,w,h);
-      gl.clearColor(0.98,0.968,0.941,1);
+      gl.clearColor(.959,.922,.850,1);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(view,false,matrix);
-      for(const part of [...parts,upload(actors,dynamic,gl.DYNAMIC_DRAW)]){
+      gl.uniform4f(feet,player.x,player.z,detective.x,detective.z);
+      for(const [part,x=0,y=0,z=0,angle=0] of parts){
+        gl.uniform4f(pose,x,y,z,angle);
         gl.bindBuffer(gl.ARRAY_BUFFER,part.buffer);
         gl.vertexAttribPointer(p,3,gl.FLOAT,false,24,0);
         gl.vertexAttribPointer(c,3,gl.FLOAT,false,24,12);

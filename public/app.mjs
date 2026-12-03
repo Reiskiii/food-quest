@@ -32,9 +32,9 @@ function renderCompanion({phase,suggestion}) {
   const talking=["WAITING","SUGGESTING"].includes(phase) && suggestion;
   const message=phase==="NAVIGATING" ? "跟上我，沿着厨房通道过去。" : talking ? suggestion.prompt
     : phase==="REWARD" ? "新发现已经记进手账啦！" : "想问什么，就到知识星图墙找我。也可以先逛逛厨房。";
-  const avatar=el("span","sprout-avatar");
+  const avatar=el("span","detective-avatar");
   avatar.setAttribute("aria-hidden","true");
-  const words=el("div","companion-words",el("strong","","芽芽"),el("p","",message));
+  const words=el("div","companion-words",el("strong","","蛋黄侦探"),el("p","",message));
   companion.replaceChildren(avatar,words);
   if (talking) companion.append(el("div","companion-actions",
     button("带我过去 →",() => {const id=agent.choose("go");if(id)travel(id);},"primary"),
@@ -86,7 +86,21 @@ function open(id) {
   agent.say("IDLE");
   if (!panel.open) panel.showModal();
   content.replaceChildren();
-  views[id](content);
+  const plateName=state.meal.length?"你现在的餐盘":"第一份餐盘";
+  const guidance={
+    fridge:"冰箱门上的便签写着今天的线索。先选一种食材，我们从它的成分查起。",
+    island:"在备餐台上改变一种食材的份量，哪一项营养数据会跟着变？",
+    stove:"锅盖冒气啦。同一种食材，煮熟前后每百克的数据会一样吗？"
+  };
+  if(guidance[id])content.append(el("div","detective-note",el("strong","","蛋黄侦探"),el("p","",guidance[id])));
+  if(id==="stove"){
+    content.append(el("section","card stack",el("h3","","锅边调查"),el("p","","先记录食材的生熟状态，再做一次等重对照。你可以从食材冰箱挑选有独立记录的食物，也可以带着"+plateName+"去实验台。"),
+      el("div","actions",button("去冰箱查看食材",()=>travel("fridge"),"primary"),button("去实验台比较",()=>travel("lab"),"chip"))));
+  }else{
+    const view=el("div","station-view");
+    content.append(view);
+    views[id](view);
+  }
   panel.scrollTop=0;
   document.querySelector("#close").focus({preventScroll:true});
 }
@@ -108,7 +122,7 @@ async function request(kind, input) {
 
 async function remoteAsk(query,area,trigger) {
   trigger.disabled=true;
-  area.replaceChildren(el("p","callout","芽芽正在整理回答…"));
+  area.replaceChildren(el("p","callout","蛋黄侦探正在整理回答…"));
   agent.say("EXECUTING");
   const answer=await request("ask",query);
   if (!area.isConnected || !panel.open) return;

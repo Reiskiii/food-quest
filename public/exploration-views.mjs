@@ -253,7 +253,7 @@ export function createExplorationViews(ctx) {
         const q=query.value.trim();
         if (!q) {query.focus();return;}
         submit.disabled=true;
-        output.replaceChildren(el("p","callout","芽芽正在检索社区讨论与全网资料…"));
+        output.replaceChildren(el("p","callout","蛋黄侦探正在检索社区讨论与全网资料…"));
         agent.say("EXECUTING");
         const response=await request("research",q);
         if (!output.isConnected || !root.closest("dialog")?.open) return;
@@ -273,7 +273,7 @@ export function createExplorationViews(ctx) {
           el("h3","","科学资料与全网检索"),citation(seeded),
           ...((response.sources ?? []).map((source,index) => ({source,index})).filter(({source}) => source.type!=="知乎讨论").map(({source,index}) => citation({...source,title:"["+index+"] "+source.title}))),
           el("p","subtle","全网条目和社区观点均保留出处。检索结果需阅读原文并核对证据。"),
-          el("h3","","芽芽的比较"),
+          el("h3","","蛋黄侦探的比较"),
           el("p","",concepts[parent].text),
           response.mode==="partial" && el("p","subtle","部分检索未返回。"+response.message),
           response.analysisUnavailable && el("p","subtle","直答暂未返回分析，仍可查看检索资料。"),
@@ -281,7 +281,7 @@ export function createExplorationViews(ctx) {
           added && button("查看新节点",() => {chartMode="network";open(parent);}));
         if (parent==="rice") output.append(button("去实验台做米饭替换实验",() => travel("lab")));
       },"primary");
-      const explain=button("请芽芽讲解",() => remoteAsk((query.value.trim() || item.title)+"。用游戏伙伴的语气解释，并提出一个可继续探索的问题。",ai,explain));
+      const explain=button("请蛋黄侦探讲解",() => remoteAsk((query.value.trim() || item.title)+"。用游戏伙伴的语气解释，并提出一个可继续探索的问题。",ai,explain));
       root.replaceChildren(nav,graph,detail,el("section","card stack",el("h3","","营养调查站"),
         field("要查证的问题",query),el("div","actions",submit,explain),output,ai));
     }
@@ -302,7 +302,7 @@ export function createExplorationViews(ctx) {
       ];
       const goals=el("div","card stack",el("h3","","挑战与徽章"),...challenges.map(([name,detail,done]) =>
         el("p","",done?"✦ ":"○ ",el("strong","",name)," · "+detail)));
-      const exams=el("div","stack",el("h3","","芽芽的小测验"));
+      const exams=el("div","stack",el("h3","","蛋黄侦探的小测验"));
       for (const quiz of quizzes) {
         const card=el("section","card stack",el("p","eyebrow",quiz.title),el("h3","",quiz.question));
         const done=state.quiz[quiz.id]===true;
@@ -315,7 +315,7 @@ export function createExplorationViews(ctx) {
               discover(state,quiz.node,true);
               feedback.delete(quiz.id);
               save();reward("答对了！知识已标记为已理解。");
-            } else feedback.set(quiz.id,"芽芽："+quiz.hint);
+            } else feedback.set(quiz.id,"蛋黄侦探："+quiz.hint);
             render();
           },"chip");
           choice.disabled=done;
