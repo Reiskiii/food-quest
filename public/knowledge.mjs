@@ -1,0 +1,54 @@
+const niddk = "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works";
+const openstax = "https://openstax.org/books/anatomy-and-physiology-2e/pages/";
+export const evidence = {
+  digestion: {title:"消化系统如何工作", author:"美国 NIDDK", type:"科学机构科普", url:niddk, scope:"人体消化、吸收与运输的通用机制"},
+  protein: {title:"有机化合物：蛋白质和氨基酸", author:"OpenStax / Rice University", type:"开放教材", url:openstax+"2-5-organic-compounds-essential-to-human-functioning", scope:"蛋白质组成与基本功能"},
+  muscle: {title:"骨骼肌", author:"OpenStax / Rice University", type:"开放教材", url:openstax+"10-2-skeletal-muscle", scope:"骨骼肌结构与功能"},
+  bone: {title:"骨组织与骨骼系统的功能", author:"OpenStax / Rice University", type:"开放教材", url:openstax+"6-1-the-functions-of-the-skeletal-system", scope:"骨组织支撑、保护与矿物质储存"},
+  brain: {title:"中枢神经系统", author:"OpenStax / Rice University", type:"开放教材", url:openstax+"13-2-the-central-nervous-system", scope:"中枢神经系统结构与调节"},
+  heart: {title:"心脏的解剖", author:"OpenStax / Rice University", type:"开放教材", url:openstax+"19-1-heart-anatomy", scope:"血液通过心脏进入肺循环与体循环"}
+};
+
+export const concepts = {
+  meal: {title:"我的餐盘",type:"科学概念",text:"用克数记录每种食物的可食部分，再按数据对应的生熟状态加总营养。",topic:"食物可食部 生熟重量 食物成分表",pos:[13,25]},
+  egg: {title:"鸡蛋",type:"食物",text:"全蛋是蛋白质的来源之一。数据库里的生全蛋、水煮全蛋和煎全蛋对应不同的参考记录。",topic:"鸡蛋蛋白质 氨基酸",pos:[28,20],food:"hard-boiled-egg"},
+  protein: {title:"蛋白质",type:"营养素",text:"蛋白质由氨基酸以肽键连接而成。消化会把膳食蛋白拆成可被吸收的小分子。",topic:"蛋白质消化 小肽 氨基酸",source:"protein",pos:[45,25]},
+  amino: {title:"氨基酸",type:"科学概念",text:"氨基酸参与身体蛋白质的合成，例如肌肉里的蛋白质。",topic:"氨基酸 肌肉蛋白质合成 原理",source:"protein",pos:[67,18]},
+  stomach: {title:"胃",type:"器官",text:"胃混合食物与胃液。胃酸提供酸性环境，胃蛋白酶在胃中开始分解一部分蛋白质。",topic:"胃蛋白酶 蛋白质消化 开始",source:"digestion",pos:[53,45]},
+  intestine: {title:"小肠",type:"器官",text:"胰液和小肠的酶进一步分解营养素。多数营养素在这里吸收，氨基酸经血液前往肝脏。",topic:"小肠 吸收 氨基酸 双肽 生理",source:"digestion",pos:[73,45]},
+  colon: {title:"大肠",type:"器官",text:"大肠吸收水分。某些膳食纤维可被肠道微生物发酵，纤维类型会影响结果。",topic:"膳食纤维 大肠 肠道细菌 发酵",source:"digestion",pos:[61,73]},
+  muscle: {title:"肌肉",type:"器官",text:"肌肉细胞利用氨基酸更新蛋白质。一次餐食的营养数据无法预测肌肉变化。",topic:"氨基酸 骨骼肌 蛋白质更新",source:"muscle",pos:[86,26]},
+  heart: {title:"心血管",type:"器官",text:"心脏推动血液循环，把经处理或吸收的营养物质运往组织。",topic:"血液 循环 营养运输",source:"heart",pos:[88,62]},
+  liver: {title:"肝脏",type:"器官",text:"部分吸收的营养随门静脉血液抵达肝脏，肝脏参与营养的处理、储存和分配，也产生胆汁。",topic:"肝脏 门静脉 营养代谢 胆汁",source:"digestion",pos:[77,72]},
+  brain: {title:"大脑",type:"器官",text:"大脑参与调节进食及消化，和消化道之间有神经和激素信号交流。",topic:"大脑 神经 消化系统 调节",source:"brain",pos:[87,83]},
+  bone: {title:"骨骼",type:"器官",text:"骨骼提供支撑和保护，也是钙等矿物质的储存结构。",topic:"骨组织 钙 储存",source:"bone",pos:[71,89]},
+  rice: {title:"米饭",type:"食物",text:"白米饭和糙米饭可作同重量比较。品种、强化和含水量也会影响记录值。",topic:"白米饭 糙米饭 膳食纤维 比较",food:"brown-rice",pos:[18,53]},
+  starch: {title:"淀粉",type:"营养素",text:"淀粉的分解可从口腔开始，随后在小肠继续。吸收后的葡萄糖可以被组织利用。",topic:"淀粉 消化 口腔 小肠 葡萄糖",source:"digestion",pos:[39,63]},
+  fiber: {title:"膳食纤维",type:"营养素",text:"食物成分表里的膳食纤维可以用来比较两份餐食。不同种类的纤维对肠道的作用各不相同。",topic:"膳食纤维 分类 大肠",source:"digestion",pos:[39,84]},
+  experiment: {title:"对照实验",type:"科学概念",text:"只改变一个变量，可以更容易解释差异。变更食材后仍需留意品种和烹调状态。",topic:"对照实验 控制变量 食品营养",pos:[17,77]}
+};
+
+export const edges = [
+  ["meal","包含","egg"],["meal","包含","rice"],["meal","可用于","experiment"],["egg","含有","protein"],
+  ["protein","由其组成","amino"],["protein","开始分解","stomach"],["protein","进一步消化","intestine"],
+  ["stomach","送往","intestine"],["intestine","吸收","amino"],["amino","参与蛋白质合成","muscle"],
+  ["amino","经血液运输","heart"],["intestine","送经门静脉","liver"],["liver","向组织分配","heart"],
+  ["rice","含有","starch"],["rice","含有","fiber"],["starch","继续消化","intestine"],
+  ["fiber","影响","colon"],["brain","调节","stomach"],["heart","向组织供血","bone"]
+];
+
+export const bodyPoints = {
+  mouth:[50,23],brain:[50,15],heart:[60,40],liver:[38,50],stomach:[63,52],intestine:[51,64],colon:[38,66],muscle:[66,79],bone:[41,87]
+};
+
+export const journeys = {
+  protein: [["stomach","胃开始分解蛋白质"],["intestine","蛋白质在小肠进一步被分解为氨基酸及小肽"],["liver","吸收后的氨基酸随血液抵达肝脏"],["muscle","组织可利用氨基酸合成自身蛋白质"]],
+  starch: [["mouth","从咀嚼和唾液开始，部分淀粉开始分解"],["stomach","胃混合并将食糜送入小肠"],["intestine","小肠继续消化并吸收葡萄糖"],["liver","部分葡萄糖经门静脉送往肝脏"]],
+  fiber: [["stomach","食物在胃中混合"],["intestine","膳食纤维难以被人体消化酶完全分解"],["colon","部分纤维可被大肠微生物发酵"]]
+};
+
+export const quizzes = [
+  {id:"egg",title:"餐盘里的积木",question:"鸡蛋里的蛋白质由什么组成？",options:["葡萄糖","氨基酸","脂肪酸"],answer:1,node:"amino",hint:"想想胃把长长的蛋白质链拆开后，得到哪些小分子。"},
+  {id:"gut",title:"营养的下一站",question:"大部分营养素在哪里吸收？",options:["胃","大肠","小肠"],answer:2,node:"intestine",hint:"胃把食物混成食糜后，会把它送去哪里？"},
+  {id:"control",title:"公平的对比",question:"想比较同重量的白米饭与糙米饭，应该怎么做？",options:["同时换米、换菜、改份量","只替换米饭，并保留熟米饭重量","用生糙米代替熟白米饭"],answer:1,node:"experiment",hint:"只让要观察的变量发生变化。"}
+];

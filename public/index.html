@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ef">
+  <title>今天吃什么？ · Food Quest</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="game" aria-label="今天吃什么？探索厨房">
+  <canvas id="world" aria-label="三维厨房"></canvas>
+  <div id="map-labels"></div>
+  <header class="brand"><span class="brand-icon" aria-hidden="true">✿</span><div><h1>今天吃什么？</h1><p>从一顿饭开始，探索身体里的科学。</p></div></header>
+  <div class="toolbar">
+    <button id="journal" class="pill" type="button">✦ <span id="progress">探索手账</span></button>
+    <button id="reset" class="pill icon-button" type="button" aria-label="重置镜头" title="重置镜头">↻</button>
+  </div>
+  <aside class="companion" id="companion"></aside>
+  <div class="controls" title="WASD 或方向键移动，Shift 加速，点击家具自动寻路，Esc 关面板">
+    <span><kbd>W A S D</kbd> 移动</span><span>右键拖动视角</span><span>滚轮缩放</span><span><kbd>F</kbd> 互动</span>
+  </div>
+  <div class="touch-controls" id="joystick" aria-label="移动摇杆"><i></i></div>
+  <div class="toast" id="game-status" role="status"></div>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <header class="panel-head"><div><p id="panel-subtitle"></p><h2 id="panel-title"></h2></div><button id="close" type="button" class="pill icon-button" aria-label="关闭面板">×</button></header>
+    <div id="panel-content"></div>
+  </dialog>
+</main>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
