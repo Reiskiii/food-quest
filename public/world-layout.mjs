@@ -1,9 +1,9 @@
 export const bounds = { x:7,z:5.3 };
 export const radius = 0.29;
 export const stations = [
-  {id:"fridge",name:"食材冰箱",sub:"探索食物",icon:"✿",x:-5.6,z:-3.35,w:1.65,d:1.4,y:2.55,color:"#a9c9e8"},
-  {id:"island",name:"中央料理岛台",sub:"把食物放上餐盘",icon:"◉",x:0,z:0.1,w:3.3,d:1.85,y:1.27,color:"#eabbcb"},
-  {id:"lab",name:"营养实验台",sub:"比较两份餐盘",icon:"◇",x:5.6,z:-3.25,w:1.8,d:1.6,y:1.4,color:"#b9d1ac"},
+  {id:"fridge",name:"食材冰箱",sub:"探索食物",icon:"✿",x:-5.6,z:-3.35,w:1.65,d:1.4,y:2.8,color:"#a9c9e8"},
+  {id:"island",name:"中央料理岛台",sub:"把食物放上餐盘",icon:"◉",x:0,z:0.1,w:3.3,d:1.85,y:1.53,color:"#eabbcb"},
+  {id:"lab",name:"营养实验台",sub:"比较两份餐盘",icon:"◇",x:5.6,z:-3.25,w:1.8,d:1.6,y:1.64,color:"#b9d1ac"},
   {id:"body",name:"人体探索墙",sub:"追踪消化与吸收",icon:"♡",x:0,z:-4.15,w:2.6,d:0.8,y:2.55,color:"#f2d994"},
   {id:"stars",name:"知识星图墙",sub:"调查营养问题",icon:"✦",x:5.3,z:2.65,w:2.25,d:0.8,y:2.55,color:"#a9c9e8"},
   {id:"tasks",name:"今日任务板",sub:"挑战与探索手账",icon:"▤",x:-5.68,z:2.23,w:1.55,d:1.12,y:2.1,color:"#f2d994"}

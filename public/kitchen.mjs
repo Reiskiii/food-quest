@@ -10,7 +10,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
   const keys=new Set(), pointers=new Map();
   const player={x:0.65,z:3.15,angle:0,moving:false,running:false}, sprout={x:1.45,z:3.6};
   const initial={yaw:0.55,pitch:0.66,zoom:1};
-  const camera={...initial}, target=[0,0.25,0];
+  const camera={...initial}, target=[0,1.04,0];
   const pose={kind:"idle",until:0};
   const joystick=document.querySelector("#joystick");
   const stick={x:0,z:0,id:null};
@@ -164,9 +164,9 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const damping=1-Math.exp(-dt*5);
     const followWeight=aspect<0.9?0.67:0.29;
-    const desired=[player.x*followWeight,0.28,player.z*followWeight];
+    const desired=[player.x*followWeight,1.04,player.z*followWeight];
     for(let i=0;i<3;i++)target[i]+=(desired[i]-target[i])*damping;
-    height=Math.max(6.9,8.6/Math.max(aspect,0.63))*camera.zoom;
+    height=Math.max(7.45,8.6/Math.max(aspect,0.63))*camera.zoom;
     width=height*aspect;
     basis=cameraBasis(target,camera.yaw,camera.pitch);
     if(near){

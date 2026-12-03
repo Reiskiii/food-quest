@@ -23,6 +23,20 @@ export class Mesh {
       this.tri(p[a],p[c],p[e],color);
     }
   }
+  lathe(x,y,z,profile,color,segments=16) {
+    const rings=profile.map(([radius,height]) => Array.from({length:segments},(_,i) => {
+      const angle=i*Math.PI*2/segments;
+      return [x+radius*Math.cos(angle),y+height,z+radius*Math.sin(angle)];
+    }));
+    for(let row=0;row<rings.length-1;row++) {
+      for(let side=0;side<segments;side++) {
+        const next=(side+1)%segments;
+        const a=rings[row][side],b=rings[row][next],c=rings[row+1][next],d=rings[row+1][side];
+        if(profile[row][0]>0)this.tri(a,c,b,color);
+        if(profile[row+1][0]>0)this.tri(a,d,c,color);
+      }
+    }
+  }
   orb(x,y,z,w,h,d,color,tilt=0,segments=12,rings=7,flat=false) {
     const point=(row,col)=>{
       const lat=row/rings*Math.PI,lon=col/segments*Math.PI*2;
@@ -82,7 +96,7 @@ export function makeRenderer(canvas) {
       const w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl.viewport(0,0,w,h);
-      gl.clearColor(0.976,0.963,0.926,1);
+      gl.clearColor(0.98,0.968,0.941,1);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(view,false,matrix);
       for(const part of [...parts,upload(actors,dynamic,gl.DYNAMIC_DRAW)]){
