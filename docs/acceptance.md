@@ -15,7 +15,7 @@
 
 在支持 Node.js 22+ 的服务中指定启动命令 `npm start`、环境变量 `HOST=0.0.0.0` 及平台提供的 `PORT`。在平台的密钥设置中填写 `ZHIHU_ACCESS_SECRET`。健康检查使用 `GET /api/status`。前端和 API 通过同一域名提供。部署后在 HTTPS 上验证 3D、持久化与实际接口授权。
 
-赛事要求可运行 Demo、产品说明计划书与自部署服务。技术指南是飞书文档，官方 Skill 为 ZIP。本环境无法直接读取这两个原始附件，接入时交叉检查了同版本 Skill 的公开镜像和知乎开放平台文档。2026 年 12 月 3 日没有赛事 Access Secret，真实调用和公开提交待完成。[赛事官网](https://hackathon-s3.event.zhihu.com/) · [技术指南](https://rcnmkynuc7as.feishu.cn/wiki/WrJswoU8EiFbkzkzSuWcl9iDnom) · [官方 Skill 下载](https://developer-cdn.zhihu.com/zhihu-cli/releases/stable/skill/zhihu-cli-skill.zip) · [Skill 镜像参考](https://github.com/z-orzi/zhiji-radar/tree/master/zhihu-hackathon-skill/official-cli-skill/zhihu)
+赛事要求可运行 Demo、产品说明计划书与自部署服务。技术指南是飞书文档，官方 Skill 为 ZIP。本环境无法直接读取这两个原始附件，接入时交叉检查了同版本 Skill 的公开镜像和知乎开放平台文档。2026 年 12 月 3 日已使用知乎数据开放平台 Access Secret 在本机验证知乎搜索、全网搜索和直答，赛事部署环境和公开提交待完成。[赛事官网](https://hackathon-s3.event.zhihu.com/) · [技术指南](https://rcnmkynuc7as.feishu.cn/wiki/WrJswoU8EiFbkzkzSuWcl9iDnom) · [官方 Skill 下载](https://developer-cdn.zhihu.com/zhihu-cli/releases/stable/skill/zhihu-cli-skill.zip) · [Skill 镜像参考](https://github.com/z-orzi/zhiji-radar/tree/master/zhihu-hackathon-skill/official-cli-skill/zhihu)
 
 桌面浏览器已验证 3D 场景、WASD/F/Esc、自动寻路、换米对照（纤维 +2.10 g）、人体旅程、参考资料扩展、收藏、测验和刷新存档。390 px 宽度检查未发现页面横向溢出。实体手机手势和比赛服务器端到端调用待验收。
 

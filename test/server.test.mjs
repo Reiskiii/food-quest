@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGameServer} from "../server.mjs";
-import {investigate,normalizeSources} from "../src/zhihu.mjs";
+import {askSprout,investigate,normalizeSources} from "../src/zhihu.mjs";
 
 test("server serves the game and accurately reports unavailable credentials",async t => {
   const server=createGameServer();
@@ -50,4 +50,17 @@ test("a failed provider does not lose the other provider's sources",async () => 
   assert.equal(result.mode,"partial");
   assert.equal(result.sources.length,1);
   assert.equal(result.analysisUnavailable,true);
+});
+
+test("Zhida gets its JSON contract in the user message",async () => {
+  const fetcher=async (_url,options) => {
+    const messages=JSON.parse(options.body).messages;
+    assert.equal(messages.at(-1).role,"user");
+    assert.match(messages.at(-1).content,/explanation.*nextQuestion/);
+    assert.match(messages.at(-1).content,/氨基酸/);
+    return Response.json({choices:[{message:{content:JSON.stringify({explanation:"氨基酸组成蛋白质。",nextQuestion:"蛋白质在哪里消化？"})}}]});
+  };
+  const result=await askSprout("氨基酸与蛋白质是什么关系？",{secret:"fixture-secret",fetcher});
+  assert.equal(result.mode,"live");
+  assert.equal(result.nextQuestion,"蛋白质在哪里消化？");
 });
