@@ -1,5 +1,5 @@
 import {stations,solids,stationDistance,canStand,route} from "./world-layout.mjs";
-import {clamp,cameraBasis,orthoCamera,sub,dot,rayBox} from "./math.mjs";
+import {clamp,cameraBasis,orthoCamera,kitchenHalfHeight,sub,dot,rayBox} from "./math.mjs";
 import {makeRenderer} from "./render.mjs";
 import {kitchenArt} from "./kitchen-art.mjs";
 
@@ -16,7 +16,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
   const detective={x:-1.40,z:2.95,angle:.28};
   const trail=[{x:player.x,z:player.z}];
   const initial={yaw:.68,pitch:.59,zoom:1};
-  const camera={...initial},target=[0,1.07,0];
+  const camera={...initial},target=[0,1.66,0];
   let pending=null,doorAngle=0,doorUntil=0,respondUntil=0;
   const pose={kind:"idle",until:0};
   const joystick=document.querySelector("#joystick");
@@ -186,9 +186,9 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const damping=1-Math.exp(-dt*5);
     const followWeight=Math.max(0,1-camera.zoom)*.9;
-    const desired=[player.x*followWeight,1.04,player.z*followWeight];
+    const desired=[player.x*followWeight,1.66,player.z*followWeight];
     for(let i=0;i<3;i++)target[i]+=(desired[i]-target[i])*damping;
-    height=Math.max(6.70,9.38/aspect)*camera.zoom;
+    height=kitchenHalfHeight(aspect,camera.yaw,camera.pitch)*camera.zoom;
     width=height*aspect;
     basis=cameraBasis(target,camera.yaw,camera.pitch);
     if(near){

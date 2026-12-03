@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {cameraBasis,dot,kitchenHalfHeight,sub} from "../public/math.mjs";
 import {startKitchen} from "../public/kitchen.mjs";
 import {canStand,stations} from "../public/world-layout.mjs";
 
@@ -47,3 +48,14 @@ test("walk, orbit, slide against furniture, reach each station and use E",t=>{
   assert.ok(Math.hypot(feet[0]-blocked[0],feet[1]-blocked[1])<.03);
 });
 
+
+test("the orthographic overview contains the entire plinth and wall caps",()=>{
+  for(const aspect of [16/9,1.1,9/16])for(const yaw of [.18,.68,1.24])for(const pitch of [.43,.59,.88]){
+    const basis=cameraBasis([0,1.66,0],yaw,pitch),height=kitchenHalfHeight(aspect,yaw,pitch);
+    for(const x of [-7.18,7.18])for(const y of [-.52,3.91])for(const z of [-5.51,5.51]){
+      const p=sub([x,y,z],basis.target);
+      assert.ok(Math.abs(dot(p,basis.right))<height*aspect*.95);
+      assert.ok(Math.abs(dot(p,basis.up))<height*.81);
+    }
+  }
+});

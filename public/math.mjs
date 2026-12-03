@@ -30,3 +30,11 @@ export function rayBox(origin,direction,min,max) {
   }
   return enter;
 }
+
+export function kitchenHalfHeight(aspect,yaw,pitch) {
+  const halfX=7.18,halfZ=5.51;
+  const horizontal=halfX*Math.cos(yaw)+halfZ*Math.sin(yaw);
+  const depth=halfX*Math.sin(yaw)+halfZ*Math.cos(yaw);
+  const vertical=depth*Math.sin(pitch)+2.30*Math.cos(pitch);
+  return Math.max(horizontal/(.945*aspect),vertical/.80);
+}
