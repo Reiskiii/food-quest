@@ -1,4 +1,5 @@
 import {concepts, edges, evidence, bodyPoints, journeys, quizzes} from "./knowledge.mjs";
+import {createGalaxyMap, galaxyBranches} from "./galaxy-map.mjs";
 import {foodById} from "./foods.mjs";
 import {discover, experience} from "./state.mjs";
 import {el,button,link,field} from "./ui.mjs";
@@ -37,9 +38,8 @@ function drawBody(canvas) {
 export function createExplorationViews(ctx) {
   const {state,save,showKnowledge,travel,agent,request,reward,toast,remoteAsk} = ctx;
   let organ="stomach", chartMode="sky", node="meal", selectedFood=null;
-  let sky={x:0,y:0,scale:1};
   let crumbs=[], selectedJourney=null, activeStep=0;
-  let bodyTimer;
+  let bodyTimer, activeMap, requestedFocus;
   const feedback=new Map();
 
   function body(root) {
@@ -113,64 +113,33 @@ export function createExplorationViews(ctx) {
   }
 
   function stars(root) {
+    chartMode=requestedFocus ? "network" : "sky";
+    node=requestedFocus?.id ?? "meal";
+    selectedFood=requestedFocus?.food ?? null;
+    requestedFocus=null;
+    crumbs=[];
+    const dialog=root.closest("dialog");
+    const mapLinks=galaxyBranches.flatMap(({id,topics}) => [
+      ["meal","关联",id],
+      ...topics.flatMap(([topic,...leaves]) => [[id,"关联",topic],...leaves.map(leaf => [topic,"关联",leaf])]),
+    ]);
+    const knownLinks=new Set(edges.map(([from,,to]) => [from,to].sort().join("/")));
+    const graphLinks=[...edges,...mapLinks.filter(([from,,to]) => {
+      const key=[from,to].sort().join("/");
+      if (knownLinks.has(key)) return false;
+      knownLinks.add(key);
+      return true;
+    })];
     const rootNodes = () => ({...concepts,...Object.fromEntries(state.sources.map(source => [source.id,{
       title:source.label ?? source.title,type:source.type,text:source.summary || source.scope,scope:source.scope,
       sourceItem:source,pos:source.pos
     }]))});
-    const graphEdges = () => [...edges,...state.sources.map(s => [s.parent,s.type==="知乎讨论"?"讨论":s.curated?"参考":"相关资料",s.id])];
+    const graphEdges = () => [...graphLinks,...state.sources.map(s => [s.parent,s.type==="知乎讨论"?"讨论":s.curated?"参考":"相关资料",s.id])];
 
     function open(id) {
       if (id!==node) {crumbs.push(node);node=id;selectedFood=null;}
       discover(state,id);save();
       render();
-    }
-
-    function drawSky(nodes, visible, links) {
-      const frame=el("div","sky-frame");
-      frame.setAttribute("aria-label","可拖动和缩放的知识星空");
-      const layer=el("div","sky-layer");
-      const lines=el("div","stars-edges");
-      const planet=el("div","stars-nodes");
-      layer.append(lines,planet);frame.append(layer);
-      const position=([x,y]) => [x*8,y*4];
-      for (const [a,,b] of links) {
-        if (!visible.has(a)||!visible.has(b)) continue;
-        const [x,y]=position(nodes[a].pos),[xx,yy]=position(nodes[b].pos);
-        const edge=el("i","star-edge");
-        edge.style.left=x+"px";edge.style.top=y+"px";edge.style.width=Math.hypot(xx-x,yy-y)+"px";
-        edge.style.transform="rotate("+Math.atan2(yy-y,xx-x)+"rad)";
-        lines.append(edge);
-      }
-      for (const id of visible) {
-        const item=nodes[id], [x,y]=position(item.pos);
-        const star=button("",() => open(id),"star-node");
-        star.append(el("span","star-dot","✦"),el("span","star-name",item.title));
-        star.style.left=x+"px";star.style.top=y+"px";
-        star.classList.toggle("current",id===node);
-        star.classList.toggle("dim",!state.learned[id] && !item.sourceItem && id!=="meal");
-        star.setAttribute("aria-label",item.title);
-        planet.append(star);
-      }
-      const apply=() => {layer.style.transform="translate("+sky.x+"px,"+sky.y+"px) scale("+sky.scale*Math.max(0.43,frame.clientWidth/800)+")";};
-      frame.addEventListener("wheel",event => {
-        event.preventDefault();sky.scale=Math.max(0.6,Math.min(2.4,sky.scale*Math.exp(-event.deltaY*.001)));apply();
-      },{passive:false});
-      let drag=null;
-      frame.addEventListener("pointerdown",event => {
-        if (event.target.closest("button")) return;
-        drag={x:event.clientX,y:event.clientY};frame.setPointerCapture(event.pointerId);
-      });
-      frame.addEventListener("pointermove",event => {
-        if (!drag) return;
-        sky.x+=event.clientX-drag.x;sky.y+=event.clientY-drag.y;
-        drag={x:event.clientX,y:event.clientY};apply();
-      });
-      for (const key of ["pointerup","pointercancel","lostpointercapture"]) frame.addEventListener(key,() => {drag=null;});
-      requestAnimationFrame(apply);
-      const zoom=delta => () => {sky.scale=Math.max(0.6,Math.min(2.4,sky.scale+delta));apply();};
-      return el("div","stack",frame,el("div","actions",
-        button("＋ 放大",zoom(.2)),button("− 缩小",zoom(-.2)),
-        button("重置星图",() => {sky={x:0,y:0,scale:1};apply();})));
     }
 
     function saveSources(found, parent) {
@@ -180,7 +149,7 @@ export function createExplorationViews(ctx) {
         if (added>=5 || state.sources.length>=150 || existing.has(parent+" "+source.url)) continue;
         existing.add(parent+" "+source.url);
         const index=state.sources.filter(item => item.parent===parent).length;
-        const [x,y]=concepts[parent].pos;
+        const [x,y]=concepts[parent].pos ?? [50,50];
         const angle=(index%7)*Math.PI*2/7;
         const radius=13+Math.floor(index/7)*7;
         const pos=[Math.max(5,Math.min(95,x+Math.cos(angle)*radius)),Math.max(7,Math.min(91,y+Math.sin(angle)*radius))];
@@ -192,19 +161,34 @@ export function createExplorationViews(ctx) {
     }
 
     function render() {
+      dialog.dataset.starView=chartMode;
+      if (chartMode==="sky") {
+        activeMap ??= createGalaxyMap(id => {
+          if (id!==node) {crumbs.push(node);node=id;selectedFood=null;}
+          discover(state,id);save();
+        });
+        const details=button("",() => {
+          chartMode="network";render();
+          root.querySelector(".chip[aria-pressed=true]")?.focus();
+        },"galaxy-details");
+        details.setAttribute("aria-label","打开知识网络与调查站");
+        const icon=el("span","galaxy-details-icon");
+        icon.setAttribute("aria-hidden","true");
+        details.append(icon);
+        root.replaceChildren(activeMap.frame,details);
+        activeMap.resume();
+        return;
+      }
+      activeMap?.pause();
       const nodes=rootNodes();
       if (!Object.hasOwn(nodes,node)) node="meal";
       const links=graphEdges();
       const item=nodes[node];
       const itemId=node;
       const neighbors=links.filter(([a,,b]) => a===node || b===node);
-      const visible=new Set(["meal",node,...Object.keys(state.learned),...state.sources.map(s => s.id)]);
-      for (const [a,,b] of neighbors) {visible.add(a);visible.add(b);}
-      for (const id of visible) if (!Object.hasOwn(nodes,id)) visible.delete(id);
-
       const switcher=el("div","chips");
       for (const [key,label] of [["sky","星空"],["network","知识网络"],["favorites","我的收藏"]]) {
-        const tab=button(label,() => {chartMode=key;render();},"chip");
+        const tab=button(label,() => {chartMode=key;render();if (key==="sky") root.querySelector(".galaxy-details")?.focus();},"chip");
         tab.setAttribute("aria-pressed",String(chartMode===key));switcher.append(tab);
       }
       const nav=el("div","actions",switcher);
@@ -223,7 +207,6 @@ export function createExplorationViews(ctx) {
       }));
 
       let graph;
-      if (chartMode==="sky") graph=drawSky(nodes,visible,links);
       if (chartMode==="network") {
         graph=el("section","card stack",el("h3","","与「"+item.title+"」相连"));
         for (const [from,relation,to] of neighbors) {
@@ -246,7 +229,7 @@ export function createExplorationViews(ctx) {
         title:"USDA 米饭参考数据",url:foodById["brown-rice"].url,author:"USDA",type:"食物成分数据库",scope:"糙米饭记录，可与白米饭做同重量比较"
       } : evidence.digestion;
       const query=el("input");
-      query.type="search";query.maxLength=150;query.value=item.topic ?? (nodes[item.sourceItem?.parent]?.topic || "");
+      query.type="search";query.maxLength=150;query.value=item.topic ?? (item.sourceItem ? nodes[item.sourceItem.parent]?.topic ?? "" : item.title);
       query.placeholder="输入一个要查证的问题";
       const parent=item.sourceItem?.parent ?? itemId;
       const submit=button("检索并扩展星图",async () => {
@@ -332,7 +315,7 @@ export function createExplorationViews(ctx) {
   }
   return {
     body,stars,tasks,
-    focus(id,food=null) { if (node!==id) crumbs.push(node);node=id;selectedFood=food;chartMode="network"; },
-    close() { clearTimeout(bodyTimer); }
+    focus(id,food=null) { requestedFocus={id,food}; },
+    close() { clearTimeout(bodyTimer);activeMap?.pause();activeMap=null; }
   };
 }

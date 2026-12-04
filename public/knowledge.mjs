@@ -10,6 +10,16 @@ export const evidence = {
 };
 
 export const concepts = {
+  raw: {title:"生重",type:"科学概念",text:"生重是食材烹调前的重量。计算营养时，应搭配相同状态下的食物成分记录。"},
+  cooking: {title:"烹调",type:"科学概念",text:"煮、蒸、煎的过程可能改变水分或吸收的油量，因此同一种食材的每百克数据会随做法变化。"},
+  safety: {title:"食品安全",type:"科学概念",text:"处理生鸡蛋后清洁双手和用过的器具，避免把残留物带到即食食物上。"},
+  weight: {title:"可食重量",type:"科学概念",text:"称量实际吃下的部分。例如比较全蛋的营养时，重量里应去掉蛋壳。"},
+  nutrition: {title:"营养数据",type:"科学概念",text:"将每百克营养含量乘以可食部分的克数，再除以一百，便得到这份食物的对应营养量。"},
+  mouth: {title:"口腔",type:"器官",text:"咀嚼把食物分成小块。唾液中的酶可以开始分解部分淀粉。",source:"digestion"},
+  glucose: {title:"葡萄糖",type:"营养素",text:"淀粉消化可产生葡萄糖。葡萄糖在小肠被吸收后，可经血液运输并供组织利用。",source:"digestion"},
+  gutMicrobes: {title:"肠道微生物",type:"科学概念",text:"大肠中的部分微生物能发酵某些膳食纤维。发酵程度随纤维种类而变。",source:"digestion"},
+  brownRice: {title:"糙米饭",type:"食物",text:"糙米保留麸皮和胚芽。比较两种米饭时，选同为煮熟状态的记录并称取相同重量。",food:"brown-rice"},
+  replacement: {title:"食材替换",type:"科学概念",text:"把餐盘中的一种食材换成等重量的另一种，条件相近时能更清楚地观察营养差异。"},
   meal: {title:"我的餐盘",type:"科学概念",text:"用克数记录每种食物的可食部分，再按数据对应的生熟状态加总营养。",topic:"食物可食部 生熟重量 食物成分表",pos:[13,25]},
   egg: {title:"鸡蛋",type:"食物",text:"全蛋是蛋白质的来源之一。数据库里的生全蛋、水煮全蛋和煎全蛋对应不同的参考记录。",topic:"鸡蛋蛋白质 氨基酸",pos:[28,20],food:"hard-boiled-egg"},
   protein: {title:"蛋白质",type:"营养素",text:"蛋白质由氨基酸以肽键连接而成。消化会把膳食蛋白拆成可被吸收的小分子。",topic:"蛋白质消化 小肽 氨基酸",source:"protein",pos:[45,25]},
