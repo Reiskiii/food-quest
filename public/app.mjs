@@ -3,11 +3,20 @@ import {stations} from "./world-layout.mjs";
 import {createProgress,createAgent,discover,experience} from "./state.mjs";
 import {createMealViews} from "./meal-views.mjs";
 import {createExplorationViews} from "./exploration-views.mjs";
-import {quizzes} from "./knowledge.mjs";
+import {mountStove} from "./stove-view.mjs";
+import {startSparks} from "./sparks.mjs";
+import {createTutorial} from "./tutorial.mjs";
+import {createTransition} from "./transition.mjs";
+import {installPaperMotion} from "./paper-motion.mjs";
+import {createEvidenceUI} from "./claim-evidence.mjs";
 import {el,button} from "./ui.mjs";
 
+const game=document.querySelector("#game");
 const panel=document.querySelector("#panel");
+const scrim=document.querySelector("#scrim");
+let scrimTimer, closeStove;
 const content=document.querySelector("#panel-content");
+installPaperMotion(game,panel);
 const companion=document.querySelector("#companion");
 const status=document.querySelector("#game-status");
 let toastTimer,rewardTimer,kitchen,agent,nearbyStation=null,current=null,requests=new Set();
@@ -27,7 +36,10 @@ function save() {
   if (!progress.save()) toast("浏览器未提供本地存储，进度仅保留在本次游玩。");
   document.querySelector("#progress").textContent="探索手账 · "+experience(state)+" XP";
   if (!panel.open) agent?.observe(nearbyStation);
+  game.dispatchEvent(new Event("fq:progress"));
 }
+
+const PHASE_LABEL={IDLE:"待命",OBSERVING:"观察",PLANNING:"思考",SUGGESTING:"建议",WAITING:"等你决定",NAVIGATING:"带路中",EXECUTING:"检索中",EXPLAINING:"讲解中",EXPANDING:"整理星图",QUIZ:"出题",REWARD:"已记录",COOLDOWN:"稍后再说"};
 
 function renderCompanion({phase,suggestion}) {
   const talking=["WAITING","SUGGESTING"].includes(phase) && suggestion;
@@ -35,7 +47,8 @@ function renderCompanion({phase,suggestion}) {
     : phase==="REWARD" ? "新发现已经记进手账啦！" : "想问什么，就到知识星图墙找我。也可以先逛逛厨房。";
   const avatar=el("span","detective-avatar");
   avatar.setAttribute("aria-hidden","true");
-  const words=el("div","companion-words",el("strong","","蛋黄侦探"),el("p","",message));
+  const tag=el("em","companion-phase",PHASE_LABEL[phase]??"");
+  const words=el("div","companion-words",el("strong","","蛋黄侦探",tag),el("p","",message));
   companion.replaceChildren(avatar,words);
   if (talking) companion.append(el("div","companion-actions",
     button("带我过去 →",() => {const id=agent.choose("go");if(id)travel(id);},"primary"),
@@ -55,7 +68,10 @@ function reward(message) {
 }
 
 function clearPanelWork() {
+  closeStove?.();
+  closeStove=null;
   exploration.close();
+  meals.close();
   for (const controller of requests) controller.abort();
   requests.clear();
 }
@@ -65,6 +81,9 @@ function hide() {
   clearPanelWork();
   current=null;
   panel.close();
+  scrim.dataset.open="0";
+  clearTimeout(scrimTimer);
+  scrimTimer=setTimeout(() => {scrim.hidden=true;},430);
   agent.say("IDLE");
   agent.observe(nearbyStation);
 }
@@ -82,44 +101,27 @@ function open(id,prop) {
   current=id;
   if (!state.visited.includes(id)) {state.visited.push(id);progress.save();}
   document.querySelector("#panel-title").textContent=station.name;
-  document.querySelector("#panel-subtitle").textContent=station.icon+" "+station.sub;
+  document.querySelector("#panel-subtitle").textContent=String(stations.indexOf(station)+1).padStart(2,"0")+" · "+station.sub;
   panel.dataset.station=id;
   agent.say("IDLE");
-  if (!panel.open) panel.showModal();
+  if (!panel.open) {clearTimeout(scrimTimer);panel.show();scrim.hidden=false;requestAnimationFrame(() => {scrim.dataset.open="1";});}
   content.replaceChildren();
-  const plateName=state.meal.length?"你现在的餐盘":"第一份餐盘";
-  const guidance={
-    fridge:prop==="eggs"?"打开蛋盒看看。这枚生鸡蛋的食材卡写了哪些信息？":"冰箱门上的便签写着今天的线索。先选一种食材，我们从它的成分查起。",
-    island:"在备餐台上改变一种食材的份量，哪一项营养数据会跟着变？",
-    stove:"锅盖冒气啦。同一种食材，煮熟前后每百克的数据会一样吗？"
-  };
-  if(guidance[id])content.append(el("div","detective-note",el("strong","","蛋黄侦探"),el("p","",guidance[id])));
-  if(id==="stove"){
-    const quiz=quizzes.find(q=>q.id==="stove-weight");
-    const investigation=el("section","card stack",el("h3","",quiz.question));
-    const options=el("div","chips"),answer=el("p","callout");
-    answer.setAttribute("role","status");
-    function reflect(){
-      const done=state.quiz[quiz.id]===true;
-      if(done)answer.textContent="✓ 已记入手账。记录生熟状态和可食重量，才能在实验台比较两份样品。";
-      for(const choice of options.children)choice.disabled=done;
-    }
-    quiz.options.forEach((text,i)=>options.append(button(text,()=>{
-      if(state.quiz[quiz.id]===true)return;
-      if(i!==quiz.answer){answer.textContent="蛋黄侦探："+quiz.hint;return;}
-      state.quiz[quiz.id]=true;discover(state,quiz.node,true);save();reward("锅边调查已记入探索手账");reflect();
-    },"chip")));
-    if(!state.quiz[quiz.id])answer.textContent="选一张适合这锅熟米饭的样品标签。";
-    reflect();investigation.append(options,answer);content.append(investigation);
-    content.append(el("section","card stack",el("h3","","锅边调查"),el("p","","先记录食材的生熟状态，再做一次等重对照。你可以从食材冰箱挑选有独立记录的食物，也可以带着"+plateName+"去实验台。"),
-      el("div","actions",button("去冰箱查看食材",()=>travel("fridge"),"primary"),button("去实验台比较",()=>travel("lab"),"chip"))));
-  }else{
-    const view=el("div","station-view");
-    content.append(view);
-    views[id](view,prop);
+  const view=el("div","station-view");
+  if(id==="fridge"){
+    const note=prop==="eggs"?"打开蛋盒看看。这枚生鸡蛋的食材卡写了哪些信息？":"冰箱门上的便签写着今天的线索。先选一种食材，我们从它的成分查起。";
+    view.append(el("div","fridge-intro",el("div","detective-note",el("strong","","蛋黄侦探"),el("p","",note))));
   }
+  content.append(view);
+  if(id==="stove"){
+    closeStove=mountStove(view,{
+      state,travel:id=>open(id),heat:()=>kitchen?.heatStove(),
+      celebrate(message){state.quiz["stove-weight"]=true;discover(state,"experiment",true);save();reward(message);},
+      sendToLab(pair,labels){meals.startStoveComparison(pair,labels);open("lab");},
+    });
+  } else views[id](view,prop);
   panel.scrollTop=0;
-  document.querySelector("#close").focus({preventScroll:true});
+  panel.focus({preventScroll:true});
+  panel.dispatchEvent(new CustomEvent("fq:station-show",{detail:{id}}));
 }
 
 async function request(kind, input) {
@@ -129,7 +131,9 @@ async function request(kind, input) {
   requests.add(controller);
   try {
     const result=await fetch("./api/"+kind+"?"+new URLSearchParams({q:query}),{signal:controller.signal});
-    return await result.json();
+    const payload=await result.json();
+    if(kind==="research")evidenceUI.remember(query,payload);
+    return payload;
   } catch {
     return {mode:"error",sources:[],error:"暂时无法连接知识服务，请稍后重试。"};
   } finally {
@@ -138,18 +142,30 @@ async function request(kind, input) {
 }
 
 async function remoteAsk(query,area,trigger) {
+  if(!area)return request("ask",query);
   trigger.disabled=true;
   area.replaceChildren(el("p","callout","蛋黄侦探正在整理回答…"));
   agent.say("EXECUTING");
   const answer=await request("ask",query);
-  if (!area.isConnected || !panel.open) return;
   trigger.disabled=false;
+  if (!area.isConnected || !panel.open) return answer;
   agent.say("EXPLAINING");
-  if (answer.mode==="live") area.replaceChildren(el("p","callout",answer.explanation),el("p","subtle","可以接着问："+answer.nextQuestion));
+  if (answer.mode==="live") {
+    const explanation=["lab","body","tasks"].includes(current)
+      ?evidenceUI.sentences(answer.explanation):[answer.explanation];
+    area.replaceChildren(el("p","callout",...explanation),el("p","subtle","可以接着问："+answer.nextQuestion));
+  }
   else area.replaceChildren(el("p","subtle",answer.message ?? answer.error));
+  return answer;
 }
 
-const context={state,save,toast,travel,agent,reward,stations,request,remoteAsk,
+const sparks=startSparks([{canvas:document.querySelector("#fx"),host:document.body}]);
+const evidenceUI=createEvidenceUI(request);
+const context={state,save,toast,travel,agent,reward,stations,request,remoteAsk,evidenceUI,burst:sparks.burst,
+  prepTravel(id) {
+    if(document.body.hasAttribute("data-ui-lab-demo"))open(id);
+    else travel(id);
+  },
   showKnowledge(id,food) {
     discover(state,id);
     save();
@@ -159,7 +175,23 @@ const context={state,save,toast,travel,agent,reward,stations,request,remoteAsk,
 };
 
 const exploration=createExplorationViews(context);
-const views={...createMealViews(context),body:exploration.body,stars:exploration.stars,tasks:exploration.tasks};
+const meals=createMealViews(context);
+const views={...meals,body:exploration.body,stars:exploration.stars,tasks:exploration.tasks};
+const tutorial=createTutorial({game,panel,state,storage,getNearby:()=>nearbyStation,navigate:travel,leaveStation:hide});
+
+function openSettings() {
+  clearPanelWork();
+  current="settings";
+  panel.dataset.station=current;
+  document.querySelector("#panel-title").textContent="设置";
+  document.querySelector("#panel-subtitle").textContent="厨房与引导";
+  content.replaceChildren(el("div","actions",
+    button("重看新手引导",()=>{hide();tutorial.start({force:true});},"primary"),
+    button("重置厨房镜头",()=>{kitchen?.reset();hide();})));
+  if(!panel.open){clearTimeout(scrimTimer);panel.show();scrim.hidden=false;scrim.dataset.open="1";}
+  panel.scrollTop=0;
+  panel.focus({preventScroll:true});
+}
 
 document.querySelector("#close").addEventListener("click",hide);
 panel.addEventListener("cancel",event => {event.preventDefault();hide();});
@@ -167,27 +199,77 @@ panel.addEventListener("click",event => { if (event.target===panel && !content.c
   const r=panel.getBoundingClientRect();
   if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) hide();
 }});
+scrim.addEventListener("click",hide);
+addEventListener("keydown",event => {if(event.key==="Escape"&&panel.open)hide();});
 document.querySelector("#journal").addEventListener("click",() => open("tasks"));
+document.querySelector("#settings").addEventListener("click",openSettings);
 document.querySelector("#reset").addEventListener("click",() => {if(kitchen){kitchen.reset();toast("镜头已复位");}});
 
 function fallback() {
-  document.querySelector("#game").classList.add("fallback");
+  if(game.classList.contains("fallback"))return;
+  kitchen=null;
+  game.classList.add("fallback");
   document.querySelector("#reset").hidden=true;
   const menu=el("section","fallback-menu card stack",el("h2","","厨房导览"),el("p","subtle","设备暂时无法绘制 3D 厨房。可以从这里进入各个探索站。"),
     ...stations.map(s => button(s.icon+" "+s.name,() => open(s.id))));
   document.querySelector("#map-labels").append(menu);
 }
 
-try {
-  kitchen=startKitchen({
-    open, nearby(id) {nearbyStation=id;if(!panel.open)agent.observe(id);},
-    message:toast, paused:() => Boolean(current), canceled:() => agent.stopNavigation()
-  });
-} catch (error) {
-  console.warn("3D kitchen unavailable",error);
-  fallback();
+const titleScreen=document.querySelector("#title-screen");
+const startButton=document.querySelector("#start-game");
+const query=new URLSearchParams(location.search);
+const deep=query.get("station");
+const stationLink=stations.some(station=>station.id===deep);
+const forceTutorial=query.get("tutorial")==="1";
+
+function launchGameInit(){
+  try {
+    kitchen=startKitchen({
+      open(id,prop){if(!game.classList.contains("fallback"))open(id,prop);},
+      nearby(id) {
+        if(game.classList.contains("fallback"))return;
+        nearbyStation=id;
+        if(!panel.open)agent.observe(id);
+        game.dispatchEvent(new Event("fq:nearby"));
+      },
+      message:toast, paused:() => game.inert||game.classList.contains("fallback")||game.classList.contains("zhihu-dialog-open")||Boolean(current)||document.body.classList.contains("fq-tutorial-modal"), canceled:() => agent.stopNavigation()
+    });
+  } catch (error) {
+    console.warn("3D kitchen unavailable",error);
+  }
+
+  fetch("./api/status").then(response => response.ok ? response.json() : null)
+    .then(config => {if(config)liveStatus=config.zhihu ? "live" : "local";}).catch(() => {});
+  save();
+
+  if(query.get("demo")==="1"&&!state.pantry.length){
+    state.pantry=["white-rice","hard-boiled-egg","broccoli-cooked","brown-rice","cooked-salmon","white-rice-raw","eggs","broccoli"];
+    state.meal=[{id:"white-rice",grams:150},{id:"hard-boiled-egg",grams:50},{id:"broccoli-cooked",grams:80}];
+    ["meal","rice","starch","egg","protein","fiber","intestine"].forEach(id => discover(state,id));
+    save();
+  }
+  return Boolean(kitchen);
 }
 
-fetch("./api/status").then(response => response.ok ? response.json() : null)
-  .then(config => {if(config)liveStatus=config.zhihu ? "live" : "local";}).catch(() => {});
-save();
+function handoff({ready,greeting}){
+  if(!ready)fallback();
+  titleScreen.hidden=true;
+  titleScreen.removeAttribute("aria-busy");
+  game.inert=false;
+  game.tabIndex=-1;
+  game.focus({preventScroll:true});
+  if(greeting)toast(greeting);
+  const started=forceTutorial ? tutorial.start({force:true}) : !stationLink && tutorial.start();
+  if(!started && stationLink)open(deep);
+}
+
+game.inert=true;
+const transition=createTransition({onReveal:launchGameInit,onDone:handoff});
+if(stationLink || forceTutorial || query.get("demo")==="1" || ["connected","error"].includes(query.get("zhihu"))){
+  titleScreen.classList.add("fq-direct");
+  transition.run();
+}
+else {
+  startButton.addEventListener("click",transition.run,{once:true});
+}
+

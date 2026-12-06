@@ -1,7 +1,10 @@
-import {concepts, edges, evidence, bodyPoints, journeys, quizzes} from "./knowledge.mjs";
-import {createGalaxyMap, galaxyBranches} from "./galaxy-map.mjs";
+import {quizTask} from "./quiz-task.mjs";
+import {stoveJournal} from "./stove-view.mjs";
+import {mountBodyWall} from "./body-wall.mjs";
+import {concepts, edges, evidence, quizzes} from "./knowledge.mjs";
 import {foodById} from "./foods.mjs";
 import {discover, experience} from "./state.mjs";
+import {createGalaxyMap, galaxyBranches} from "./galaxy.mjs";
 import {el,button,link,field} from "./ui.mjs";
 
 function citation(source) {
@@ -10,115 +13,27 @@ function citation(source) {
     source.summary && el("p","",source.summary));
 }
 
-function drawBody(canvas) {
-  const ctx=canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.scale(2,2);
-  function line(a,b,width,color) {
-    ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineCap="round";ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
-  }
-  function oval(x,y,rx,ry,color) {
-    ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle="#a39380";ctx.lineWidth=1;ctx.stroke();
-  }
-  for (const side of [-1,1]) {
-    line([120+side*23,145],[120+side*37,245],28,"#b9cce0");
-    line([120+side*30,94],[120+side*57,160],22,"#ebc6ad");
-    oval(120+side*37,248,16,9,"#8e9cae");
-  }
-  oval(120,118,39,55,"#f0d5bf");
-  oval(120,47,34,35,"#ebc6ad");
-  oval(120,43,19,13,"#eabbcb");
-  oval(131,109,12,14,"#d594a3");
-  oval(102,135,14,8,"#b28b84");
-  oval(134,139,14,12,"#e9bc8f");
-  oval(120,165,24,18,"#bdcba2");
-  for (let i=0;i<3;i++) line([110,158+i*7],[130,158+i*7],3,"#ecedc8");
-}
-
 export function createExplorationViews(ctx) {
   const {state,save,showKnowledge,travel,agent,request,reward,toast,remoteAsk} = ctx;
-  let organ="stomach", chartMode="sky", node="meal", selectedFood=null;
-  let crumbs=[], selectedJourney=null, activeStep=0;
-  let bodyTimer, activeMap, requestedFocus;
-  const feedback=new Map();
+  let chartMode="sky", node="meal", selectedFood=null;
+  let activeMap=null, requestedFocus=null;
+  let crumbs=[];
+  let closeBody=null;
 
   function body(root) {
-    clearTimeout(bodyTimer);
-    const dish=state.meal.map(row => foodById[row.id].name).join("、");
-    const journey=selectedJourney ?? (state.meal.some(row => foodById[row.id].group === "egg") ? "protein" : dish ? "starch" : "protein");
-    const graphic=el("div","body-chart");
-    const canvas=el("canvas");canvas.width=480;canvas.height=560;canvas.setAttribute("aria-hidden","true");
-    graphic.append(canvas);
-    drawBody(canvas);
-    const details=el("div","stack");
-    const marker=el("span","body-marker");
-    marker.setAttribute("aria-hidden","true");
-    graphic.append(marker);
-    const passage=el("div","callout","选择一条营养旅程，观察示意动画。");
-    const buttons={};
-
-    function pick(id,mark=true) {
-      organ=id;
-      const item=concepts[id];
-      if (mark) { discover(state,id);save(); }
-      for (const [key,spot] of Object.entries(buttons)) spot.setAttribute("aria-pressed",String(key===id));
-      details.replaceChildren(el("h3","",item.title),el("p","",item.text),citation(evidence[item.source]),
-        button("在星图中查看",() => showKnowledge(id)));
-    }
-    for (const [id,[x,y]] of Object.entries(bodyPoints)) {
-      if (id==="mouth") continue;
-      const spot=button(concepts[id].title,() => {clearTimeout(bodyTimer);marker.hidden=true;pick(id);},"organ");
-      spot.style.left=x+"%";spot.style.top=y+"%";
-      buttons[id]=spot;
-      graphic.append(spot);
-    }
-    const controls=el("div","chips");
-    const sequence=el("ol","journey-list");
-    const steps=journeys[journey];
-    function showStep(index) {
-      activeStep=index;
-      const [id,label]=steps[index];
-      const [x,y]=bodyPoints[id];
-      marker.hidden=false;marker.style.left=x+"%";marker.style.top=y+"%";
-      if (id!=="mouth") pick(id);
-      passage.textContent=label;
-      [...sequence.children].forEach((row,i) => row.classList.toggle("current",i===index));
-    }
-    function play(index) {
-      if (!root.isConnected || !root.contains(graphic) || !root.closest("dialog")?.open) return;
-      showStep(index);
-      if (index+1<steps.length) bodyTimer=setTimeout(() => play(index+1),1500);
-      else if (!state.tours.includes(journey)) {
-        state.tours.push(journey);
-        if (journey==="protein") { discover(state,"protein",true); discover(state,"amino"); }
-        if (journey==="starch") discover(state,"starch",true);
-        if (journey==="fiber") discover(state,"fiber",true);
-        save();reward("已完成一条人体探索旅程");
-      }
-    }
-    for (const [id,name] of [["protein","蛋白质"],["starch","淀粉"],["fiber","膳食纤维"]]) {
-      const toggle=button(name,() => {selectedJourney=id;activeStep=0;body(root);},"chip");
-      toggle.setAttribute("aria-pressed",String(journey===id));
-      controls.append(toggle);
-    }
-    for (const [index,[,label]] of steps.entries()) sequence.append(el("li","",
-      button(label,() => {clearTimeout(bodyTimer);showStep(index);},"step")));
-    marker.hidden=true;
-    root.replaceChildren(el("p","intro",dish ? "跟随餐盘里的食物："+dish : "点击器官，或播放一条营养物质的旅程。"),controls,
-      el("div","split",graphic,details),passage,sequence,
-      el("div","actions",button("播放旅程",() => {clearTimeout(bodyTimer);play(0);},"primary"),
-        button("从当前步骤播放",() => {clearTimeout(bodyTimer);play(activeStep);}),button("去知识星图墙",() => travel("stars"))),
-      el("p","subtle","动画为通用机制示意。移动速度和路径仅帮助阅读，无法推断个人的生理指标。"));
-    pick(organ,false);
+    closeBody?.();
+    closeBody=mountBodyWall(root,ctx);
   }
 
   function stars(root) {
-    chartMode=requestedFocus ? "network" : "sky";
+    chartMode="sky";
+    const initialFocus=requestedFocus?.id;
     node=requestedFocus?.id ?? "meal";
     selectedFood=requestedFocus?.food ?? null;
     requestedFocus=null;
     crumbs=[];
     const dialog=root.closest("dialog");
+    dialog.scrollTop=0;
     const mapLinks=galaxyBranches.flatMap(({id,topics}) => [
       ["meal","关联",id],
       ...topics.flatMap(([topic,...leaves]) => [[id,"关联",topic],...leaves.map(leaf => [topic,"关联",leaf])]),
@@ -163,20 +78,59 @@ export function createExplorationViews(ctx) {
     function render() {
       dialog.dataset.starView=chartMode;
       if (chartMode==="sky") {
-        activeMap ??= createGalaxyMap(id => {
+        let tone="#faf5eb";
+        const shell=el("div","galaxy-shell");
+        const hudBody=el("div","galaxy-hud-body");
+        const hud=el("aside","galaxy-hud");
+        const header=button("KNOWLEDGE // 知识节点",()=>{
+          const collapsed=hud.classList.toggle("is-collapsed");
+          hudBody.hidden=collapsed;
+          header.setAttribute("aria-expanded",String(!collapsed));
+        },"galaxy-hud-toggle");
+        header.setAttribute("aria-controls","galaxy-hud-body");
+        header.setAttribute("aria-expanded","true");
+        hudBody.id="galaxy-hud-body";
+        hud.append(header,hudBody);
+        function paintHud(){
+          const item=rootNodes()[node];
+          if(!item)return;
+          hud.style.setProperty("--galaxy-accent",tone);
+          const source=item.sourceItem ?? evidence[item.source];
+          const food=selectedFood ?? (item.food && foodById[item.food]);
+          const related=[...new Set(graphLinks.filter(([a,,b])=>a===node||b===node)
+            .map(([a,,b])=>a===node?b:a))].filter(id=>concepts[id]);
+          const actions=el("div","galaxy-related");
+          for(const id of related.slice(0,6)) actions.append(button(concepts[id].title,event=>{
+            if(!activeMap.focus(id)){chartMode="network";open(id);}
+            else if(event.detail===0)activeMap.frame.querySelector("[aria-current=true]")?.focus({preventScroll:true});
+          },"galaxy-tag"));
+          const details=button("调查站与收藏",()=>{
+            chartMode="network";render();
+            root.querySelector(".chip[aria-pressed=true]")?.focus();
+          },"galaxy-details");
+          hudBody.replaceChildren(...[el("div","galaxy-hud-title",el("h3","",item.title),el("span","galaxy-type",item.type)),
+            el("p","galaxy-copy",item.text),source?.url?el("div","galaxy-evidence",el("span","","证据来源"),link(source.title,source.url)):null,
+            food?.url?el("div","galaxy-evidence",el("span","","USDA"),link(food.name+" · "+food.fdc,food.url)):null,
+            related.length>0&&actions,el("div","galaxy-hud-foot",details,el("p","","移动鼠标旋转 · 点击亮星展开"))].filter(Boolean));
+        }
+        if(activeMap)activeMap.pause();
+        activeMap = createGalaxyMap((id,meta) => {
           if (id!==node) {crumbs.push(node);node=id;selectedFood=null;}
+          tone=meta.color;
           discover(state,id);save();
+          paintHud();
         });
-        const details=button("",() => {
-          chartMode="network";render();
-          root.querySelector(".chip[aria-pressed=true]")?.focus();
-        },"galaxy-details");
-        details.setAttribute("aria-label","打开知识网络与调查站");
-        const icon=el("span","galaxy-details-icon");
-        icon.setAttribute("aria-hidden","true");
-        details.append(icon);
-        root.replaceChildren(activeMap.frame,details);
+        const title=el("h2","galaxy-heading","知识星图",el("span","","KNOWLEDGE GALAXY"));
+        const reset=button("↺",()=>activeMap.reset(),"galaxy-reset");
+        reset.setAttribute("aria-label","重置星图视角");
+        shell.append(activeMap.frame,title,hud,reset);
+        root.replaceChildren(shell);
+        paintHud();
         activeMap.resume();
+        if(node!=="meal")requestAnimationFrame(()=>{
+          if(!shell.isConnected)return;
+          if(!activeMap.focus(node)&&initialFocus){chartMode="network";render();}
+        });
         return;
       }
       activeMap?.pause();
@@ -250,7 +204,7 @@ export function createExplorationViews(ctx) {
         save();agent.say("EXPLAINING");
         const status=response.mode==="unconfigured" ? response.message+(added?" 已把相关参考资料加入星图。":"")
           : response.error ?? (added ? "星图已加入 "+added+" 条资料。":"当前结果没有可添加的新来源。");
-        output.replaceChildren(el("p","callout",status),
+        output.replaceChildren(...[el("p","callout",status),
           el("h3","","知乎社区讨论"),
           ...((response.sources ?? []).map((source,index) => ({source,index})).filter(({source}) => source.type==="知乎讨论").map(({source,index}) => citation({...source,title:"["+index+"] "+source.title}))),
           el("h3","","科学资料与全网检索"),citation(seeded),
@@ -261,7 +215,7 @@ export function createExplorationViews(ctx) {
           response.mode==="partial" && el("p","subtle","部分检索未返回。"+response.message),
           response.analysisUnavailable && el("p","subtle","直答暂未返回分析，仍可查看检索资料。"),
           response.synthesis && el("p","callout",response.synthesis),
-          added && button("查看新节点",() => {chartMode="network";open(parent);}));
+          added && button("查看新节点",() => {chartMode="network";open(parent);})].filter(Boolean));
         if (parent==="rice") output.append(button("去实验台做米饭替换实验",() => travel("lab")));
       },"primary");
       const explain=button("请蛋黄侦探讲解",() => remoteAsk((query.value.trim() || item.title)+"。用游戏伙伴的语气解释，并提出一个可继续探索的问题。",ai,explain));
@@ -272,6 +226,7 @@ export function createExplorationViews(ctx) {
   }
 
   function tasks(root) {
+    let activeQuiz=null, page=0;
     function render() {
       const xp=experience(state);
       const summary=el("div","metrics",
@@ -285,30 +240,27 @@ export function createExplorationViews(ctx) {
       ];
       const goals=el("div","card stack",el("h3","","挑战与徽章"),...challenges.map(([name,detail,done]) =>
         el("p","",done?"✦ ":"○ ",el("strong","",name)," · "+detail)));
-      const exams=el("div","stack",el("h3","","蛋黄侦探的小测验"));
-      for (const quiz of quizzes) {
-        const card=el("section","card stack",el("p","eyebrow",quiz.title),el("h3","",quiz.question));
-        const done=state.quiz[quiz.id]===true;
-        const options=el("div","chips");
-        quiz.options.forEach((option,index) => {
-          const choice=button(option,() => {
-            agent.say("QUIZ");
-            if (index===quiz.answer) {
-              state.quiz[quiz.id]=true;
-              discover(state,quiz.node,true);
-              feedback.delete(quiz.id);
-              save();reward("答对了！知识已标记为已理解。");
-            } else feedback.set(quiz.id,"蛋黄侦探："+quiz.hint);
-            render();
-          },"chip");
-          choice.disabled=done;
-          choice.setAttribute("aria-pressed",String(done && index===quiz.answer));
-          options.append(choice);
-        });
-        card.append(options,done ? el("p","positive","✓ 已掌握") : feedback.has(quiz.id) && el("p","callout",feedback.get(quiz.id)));
-        exams.append(card);
+      const refresh=button("刷新题目 ↻",()=>{page=(page+1)%Math.ceil(quizzes.length/4);activeQuiz=null;render();root.querySelector(".quiz-refresh").focus({preventScroll:true});},"pill quiz-refresh");
+      const exams=el("div","stack",el("header","quiz-list-head",el("h3","","蛋黄侦探的小实验"),refresh));
+      for(const quiz of quizzes.slice(page*4,page*4+4)){
+        const credited=state.quiz[quiz.id]===true;
+        const stoveRecorded=quiz.id==="stove-weight" && Boolean(state.stoveNotes?.length);
+        const done=credited && (!stoveRecorded || state.stoveQuizAnswered===true);
+        exams.append(quizTask(quiz,{done,credited,review:activeQuiz===quiz.id,showKnowledge,evidenceUI:ctx.evidenceUI,answer(){
+          agent.say("QUIZ");
+          if(quiz.id==="stove-weight")state.stoveQuizAnswered=true;
+          state.quiz[quiz.id]=true;
+          discover(state,quiz.node,true);
+          activeQuiz=quiz.id;
+          save();
+          if(!credited)reward("答对了！解锁一条知识记录。");
+          render();
+          const revealed=root.querySelector('[data-quiz="'+quiz.id+'"] .quiz-note');
+          revealed?.focus({preventScroll:true});
+          revealed?.scrollIntoView({block:"nearest"});
+        }}));
       }
-      root.replaceChildren(summary,goals,exams,el("details","card stack",el("summary","","厨房路线"),
+      root.replaceChildren(summary,goals,stoveJournal(state),exams,el("details","card stack",el("summary","","厨房路线"),
         ...ctx.stations.map(s => button(s.icon+" "+s.name,() => travel(s.id)))));
     }
     render();
@@ -316,6 +268,6 @@ export function createExplorationViews(ctx) {
   return {
     body,stars,tasks,
     focus(id,food=null) { requestedFocus={id,food}; },
-    close() { clearTimeout(bodyTimer);activeMap?.pause();activeMap=null; }
+    close() { closeBody?.();closeBody=null;activeMap?.pause();activeMap=null; }
   };
 }

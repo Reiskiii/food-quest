@@ -1,3 +1,4 @@
+import {bodyPosterMarkup} from "./body-artwork.mjs";
 import {cross,sub,unit,dot} from "./math.mjs";
 
 const sun=unit([-0.46,0.87,0.38]);
@@ -90,11 +91,18 @@ export function makeRenderer(canvas,solids) {
     precision highp float;
     varying vec3 w,color;
     uniform vec4 feet;
+    uniform sampler2D printTexture;
     float boxShadow(vec2 p,vec2 center,vec2 radius){
       vec2 d=max(abs(p-center-vec2(.08,.08))-radius,0.);
       return exp(-length(d)*4.4);
     }
     void main(){
+      // Wall prints store texture coordinates in the two channels after the material flag.
+      if(color.r<-.5){
+        vec4 ink=texture2D(printTexture,color.gb);
+        if(ink.a<.5) discard;
+        gl_FragColor=ink;return;
+      }
       vec3 c=color;
       if(w.y<-.52){
         vec2 d=max(abs(w.xz-vec2(.18,.22))-vec2(7.1,5.37),0.);
@@ -122,6 +130,20 @@ export function makeRenderer(canvas,solids) {
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
+  const poster=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,poster);
+  for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+  for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([250,241,223,255]));
+  gl.uniform1i(gl.getUniformLocation(program,"printTexture"),0);
+  if(typeof Image!=="undefined"){
+    const print=new Image();
+    print.onload=()=>{
+      gl.bindTexture(gl.TEXTURE_2D,poster);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,print);
+    };
+    print.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(bodyPosterMarkup());
+  }
   gl.enable(gl.DEPTH_TEST);
   const p=gl.getAttribLocation(program,"p"),c=gl.getAttribLocation(program,"c"),view=gl.getUniformLocation(program,"view");
   gl.enableVertexAttribArray(p);

@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {cameraBasis,dot,kitchenHalfHeight,sub} from "../public/math.mjs";
 import {startKitchen} from "../public/kitchen.mjs";
-import {canStand,stations,furniture} from "../public/world-layout.mjs";
+import {canStand,stations,furniture,fridgePose} from "../public/world-layout.mjs";
+import {readFile} from "node:fs/promises";
+import {labMotion} from "../scripts/lab-motion.mjs";
 
 // Exercise the real frame loop and pointer hit-testing with a recording WebGL sink.
-function kitchen(t){
+function kitchen(t,controller=startKitchen){
   const saved=new Map();
   function inject(name,value){saved.set(name,globalThis[name]);globalThis[name]=value;}
   t.after(()=>{for(const [name,value] of saved)value===undefined?delete globalThis[name]:globalThis[name]=value;});
@@ -13,7 +15,8 @@ function kitchen(t){
   let frame,stamp=performance.now();
   const gl=new Proxy({
     getShaderParameter:()=>true,getProgramParameter:()=>true,getUniformLocation:(_,name)=>name,
-    uniform4f:(name,...args)=>{if(name==="feet")state.feet=args;}
+    uniform4f:(name,...args)=>{if(name==="feet"){state.feet=args;state.poses=[];}
+      if(name==="pose")state.poses.push(args);}
   },{get:(object,key)=>object[key]??(()=>({}))});
   const canvas={clientWidth:1100,clientHeight:720,getContext:()=>gl,setPointerCapture(){},
     addEventListener:(kind,fn)=>pointer[kind]=fn,getBoundingClientRect:()=>({left:0,top:0,width:1100,height:720})};
@@ -22,7 +25,7 @@ function kitchen(t){
   inject("devicePixelRatio",1);
   inject("requestAnimationFrame",fn=>{frame=fn;});
   inject("addEventListener",(kind,fn)=>events[kind]=fn);
-  const game=startKitchen({open:(id,prop)=>{state.opened=id;state.prop=prop;state.paused=true;},nearby:id=>state.near=id,message(){},paused:()=>state.paused,canceled(){}});
+  const game=controller({open:(id,prop)=>{state.opened=id;state.prop=prop;state.paused=true;},nearby:id=>state.near=id,message(){},paused:()=>state.paused,canceled(){}});
   const tick=(count=1)=>{while(count--){stamp+=1000/60;frame(stamp);assert.ok(canStand(state.feet[0],state.feet[1]));}};
   const key=(key,frames)=>{events.keydown({key,preventDefault(){}});tick(frames);events.keyup({key});};
   function orbit(dx){
@@ -40,6 +43,33 @@ function kitchen(t){
   tick();
   return {state,game,tick,key,orbit,click,resume,arrive};
 }
+
+test("the UI Lab runtime doubles both actor speeds and can still reach each station",async t=>{
+  const url=new URL("../public/kitchen.mjs",import.meta.url);
+  const source=labMotion(await readFile(url,"utf8")).replace(/from "\.\/([^"]+)"/g,(_,name)=>'from "'+new URL(name,url)+'"');
+  const {startKitchen:labKitchen}=await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
+  const readings=[];
+  for(const [label,controller] of [["original",startKitchen],["lab",labKitchen]]){
+    await t.test(label,sub=>{
+      const {state,key,game,arrive,resume}=kitchen(sub,controller);
+      const before=state.feet.slice();
+      key("w",2);
+      const walk=Math.hypot(state.feet[0]-before[0],state.feet[1]-before[1]);
+      let detective=0;
+      for(let i=0;i<28;i++){
+        const feet=state.feet.slice();
+        key("w",1);
+        detective=Math.max(detective,Math.hypot(state.feet[2]-feet[2],state.feet[3]-feet[3]));
+      }
+      readings.push([walk,detective]);
+      for(const station of stations){resume();game.travel(station.id);arrive(station.id);}
+    });
+  }
+  // The follow target can be closer than one full step, so check the cap separately.
+  assert.ok(Math.abs(readings[1][0]/readings[0][0]-2)<.002);
+  assert.ok(readings[1][1]>readings[0][1]);
+  assert.ok(source.includes("dt*10.8/Math.max"));
+});
 
 test("walk, orbit, slide against furniture, reach each station and use E",t=>{
   const {state,game,tick,key,orbit,resume,arrive}=kitchen(t);
@@ -84,4 +114,33 @@ test("the orthographic overview contains the entire plinth and wall caps",()=>{
       assert.ok(Math.abs(dot(p,basis.up))<height*.81);
     }
   }
+});
+
+test("detective faces Liu's back before walking and after changes of direction",t=>{
+  const {state,key,tick}=kitchen(t);
+  function check(){
+    const [px,pz,ex,ez]=state.feet;
+    const player=state.poses.find(([x,,z])=>x===px && z===pz);
+    const egg=state.poses.find(([x,,z])=>x===ex && z===ez);
+    assert.ok(player && egg);
+    const fx=Math.sin(player[3]),fz=Math.cos(player[3]);
+    const dx=px-.28*fx-ex,dz=pz-.28*fz-ez;
+    const alignment=(Math.sin(egg[3])*dx+Math.cos(egg[3])*dz)/Math.hypot(dx,dz);
+    assert.ok(alignment>.98,"face points at the back of Liu");
+    assert.ok((px-ex)*fx+(pz-ez)*fz>.60,"detective stands behind Liu");
+  }
+  check();key("a",22);tick(100);check();key("d",22);tick(100);check();
+});
+
+test("fridge turns in place toward the floor plant and the upper door pivots at its hinge",t=>{
+  const {state,game,tick}=kitchen(t);
+  const fridge=stations.find(s=>s.id==="fridge"),plant=furniture.find(s=>s.id==="fern");
+  assert.deepEqual([fridge.x,fridge.z],[-6.04,-2.66]);
+  assert.equal(fridgePose.yaw,Math.atan2(plant.x-fridge.x,plant.z-fridge.z));
+  const door=()=>state.poses.find(([x,,z])=>x===fridgePose.hingeX && z===fridgePose.hingeZ);
+  assert.equal(door()[3],fridgePose.yaw);
+  game.travel("fridge");
+  for(let i=0;i<650 && !state.opened;i++)tick();
+  assert.equal(state.opened,"fridge");assert.ok(door()[3]<fridgePose.yaw-.9);
+  tick(240);assert.ok(Math.abs(door()[3]-fridgePose.yaw)<.001);
 });

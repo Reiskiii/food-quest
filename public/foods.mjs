@@ -71,7 +71,7 @@ const rows = [
 ];
 
 export const foodIcons = {主食:"🍚",蛋类:"🥚",肉鱼:"🐟",蔬菜:"🥬",豆坚果:"🫘",水果:"🍎",乳制品:"🥛",饮料:"☕",调味品:"🫙"};
-const icons = {broccoli:"🥦",carrot:"🥕",tomato:"🍅",corn:"🌽",potato:"🥔",sweet:"🍠",shrimp:"🦐",chicken:"🍗",banana:"🍌",orange:"🍊",strawberry:"🍓",kiwi:"🥝",tofu:"◻"};
+const icons = {broccoli:"🥦",carrot:"🥕",tomato:"🍅",corn:"🌽",potato:"🥔",sweet:"🍠",shrimp:"🦐",chicken:"🍗",banana:"🍌",orange:"🍊",strawberry:"🍓",kiwi:"🥝",pasta:"🍜",wholepasta:"🍜",bread:"🍞",wholebread:"🍞",pork:"🥩",beef:"🥩",cucumber:"🥒",napa:"🥬",mushroom:"🍄‍🟫",mango:"🥭",pear:"🍐",tofu:"豆腐",pea:"🫛",peanut:"🥜",cheese:"🧀"};
 export const foods = rows.map(([id,name,category,grams,group,allergens,fdc,description,release,energySource,...values]) => ({
   id,name,category,grams,group,allergens,fdc,description,release,energySource,
   icon: icons[group] ?? foodIcons[category],

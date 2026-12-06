@@ -1,11 +1,20 @@
 {
-  "name": "food-quest",
+  "name": "food-quest-ui-lab",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=22"},
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
+    "serve": "node --env-file-if-exists=.env server.mjs",
+    "ui": "tailwindcss -i ./src/ui.css -o ./public/style.css --minify",
+    "watch:ui": "tailwindcss -i ./src/ui.css -o ./public/style.css --watch",
+    "demo": "npm run ui && python scripts/build-offline.py FoodQuest-UI-Lab.html",
     "test": "node --test"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
   }
 }

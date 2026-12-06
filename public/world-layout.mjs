@@ -19,6 +19,18 @@ export const furniture=[
   {id:"chair2",x:3.91,z:3.86,w:.86,d:.86,y:1.45,angle:-2.55},
   {id:"fern",x:6.31,z:-2.78,w:.80,d:.80,y:1.55}
 ];
+// The cabinet rotates about its footprint centre. Its broad-phase box encloses the rotated model.
+const cabinet=stations.find(s=>s.id==="fridge"),planter=furniture.find(s=>s.id==="fern");
+const fridgeYaw=Math.atan2(planter.x-cabinet.x,planter.z-cabinet.z);
+const fridgeCos=Math.cos(fridgeYaw),fridgeSin=Math.sin(fridgeYaw);
+export const fridgePose={
+  yaw:fridgeYaw,width:cabinet.w,depth:cabinet.d,
+  hingeX:cabinet.x+fridgeCos*(.04-cabinet.w/2)+fridgeSin*cabinet.d/2,
+  hingeZ:cabinet.z-fridgeSin*(.04-cabinet.w/2)+fridgeCos*cabinet.d/2
+};
+cabinet.w=Math.abs(fridgeCos)*fridgePose.width+Math.abs(fridgeSin)*fridgePose.depth;
+cabinet.d=Math.abs(fridgeSin)*fridgePose.width+Math.abs(fridgeCos)*fridgePose.depth;
+
 export const solids=[...stations,...furniture];
 
 export const interactions=[...stations,...furniture.filter(item=>item.stationId)];

@@ -1,4 +1,4 @@
-import {stations,solids,interactions,stationDistance,canStand,route} from "./world-layout.mjs";
+import {stations,solids,fridgePose,interactions,stationDistance,canStand,route} from "./world-layout.mjs";
 import {clamp,cameraBasis,orthoCamera,kitchenHalfHeight,sub,dot,rayBox} from "./math.mjs";
 import {makeRenderer} from "./render.mjs";
 import {kitchenArt} from "./kitchen-art.mjs";
@@ -11,14 +11,14 @@ export function startKitchen({open,nearby,message,paused,canceled}){
   const art=kitchenArt(),ground=renderer.upload(art.m),door=renderer.upload(art.door);
   const curtain=renderer.upload(art.curtain),lid=renderer.upload(art.lid);
   const actor=Object.fromEntries(Object.entries(cast()).map(([name,mesh])=>[name,renderer.upload(mesh)]));
-  const fridge=stations.find(s=>s.id==="fridge"),stove=stations.find(s=>s.id==="stove");
+  const stove=stations.find(s=>s.id==="stove");
   const keys=new Set(),pointers=new Map();
   const player={x:-.48,z:2.68,angle:.40,moving:false,running:false};
-  const detective={x:-1.40,z:2.95,angle:.28};
+  const detective={x:player.x-1.05*Math.sin(player.angle),z:player.z-1.05*Math.cos(player.angle),angle:player.angle};
   const trail=[{x:player.x,z:player.z}];
   const initial={yaw:.68,pitch:.59,zoom:1};
   const camera={...initial},target=[0,1.66,0];
-  let pending=null,doorAngle=0,doorUntil=0,respondUntil=0;
+  let pending=null,doorAngle=0,doorUntil=0;
   const pose={kind:"idle",until:0};
   const joystick=document.querySelector("#joystick");
   const stick={x:0,z:0,id:null};
@@ -42,7 +42,6 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     if(pending||paused())return;
     keys.clear();path=[];goal=null;
     pose.kind="interact";pose.until=now+.65;
-    respondUntil=now+2.8;
     if(s.id==="fridge")doorUntil=now+2.2;
     if(s.id==="stove")stoveSteamUntil=now+3.2;
     pending={station:s,time:now+.54};
@@ -161,18 +160,36 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     // Walk in the player's footsteps around counters and chairs.
     const tail=trail.at(-1);
     if(!tail || Math.hypot(player.x-tail.x,player.z-tail.z)>.15)trail.push({x:player.x,z:player.z});
-    let waypoint=trail[0];
-    if(waypoint && (trail.length>7 || Math.hypot(player.x-detective.x,player.z-detective.z)>1.18)){
+    const forwardX=Math.sin(player.angle),forwardZ=Math.cos(player.angle);
+    const rear={x:player.x-1.05*forwardX,z:player.z-1.05*forwardZ};
+    const gap=Math.hypot(player.x-detective.x,player.z-detective.z);
+    let waypoint=trail.length>7 || gap>1.18 ? trail[0] : null;
+    if(gap<1.95 && canStand(rear.x,rear.z)){
+      const dx=rear.x-detective.x,dz=rear.z-detective.z;
+      const clear=[.25,.5,.75,1].every(t=>canStand(detective.x+t*dx,detective.z+t*dz));
+      if(clear){
+        waypoint=rear;
+        if(trail.length>1)trail.splice(0,trail.length-1);
+        // When Liu turns back, circle around him before settling behind him.
+        const rx=detective.x-player.x,rz=detective.z-player.z;
+        if(rx*forwardX+rz*forwardZ>-.25 && gap<1.4){
+          const side=rx*forwardZ-rz*forwardX>=0?1:-1;
+          for(const sign of [side,-side]){
+            const flank={x:player.x+.86*sign*forwardZ-.42*forwardX,z:player.z-.86*sign*forwardX-.42*forwardZ};
+            if(canStand(flank.x,flank.z)){waypoint=flank;break;}
+          }
+        }
+      }
+    }
+    if(waypoint){
       const dx=waypoint.x-detective.x,dz=waypoint.z-detective.z,dist=Math.hypot(dx,dz);
       const step=Math.min(1,dt*5.4/Math.max(.001,dist));
       if(canStand(detective.x+dx*step,detective.z+dz*step)){detective.x+=dx*step;detective.z+=dz*step;}
-      if(dist<.17)trail.shift();
+      if(waypoint===trail[0] && dist<.17)trail.shift();
     }
-    const look=respondUntil>now ? player : trail.length>7 ? trail[0] : null;
-    if(look){
-      const turn=Math.atan2(look.x-detective.x,look.z-detective.z)-detective.angle;
-      detective.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*9);
-    }
+    const targetAngle=Math.atan2(player.x-.28*forwardX-detective.x,player.z-.28*forwardZ-detective.z);
+    const turn=targetAngle-detective.angle;
+    detective.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*14));
     doorAngle+=((now<doorUntil?1.12:0)-doorAngle)*(1-Math.exp(-dt*8));
     let next=null,dist=0.95;
     for(const s of interactions){
@@ -204,7 +221,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
     const lidAge=3.2-(stoveSteamUntil-now);
     const lift=stoveSteamUntil>now?Math.min(1,lidAge/.34,(3.2-lidAge)/.54):0;
     const parts=[[ground],[lid,stove.x-.48-lift*.16,1.813+.36*lift,stove.z-.05*lift],
-      [curtain,-3.55,3.64,-4.89+.023*Math.sin(now*1.15),.008*Math.sin(now*1.15)],[door,fridge.x-fridge.w*.5+.04,0,fridge.z+fridge.d*.5,-doorAngle],
+      [curtain,-3.55,3.64,-4.89+.023*Math.sin(now*1.15),.008*Math.sin(now*1.15)],[door,fridgePose.hingeX,0,fridgePose.hingeZ,fridgePose.yaw-doorAngle],
       [actor.liu,player.x,bob,player.z,yaw],
       [actor.egg,detective.x,.018*Math.sin(now*3.4)+hop*.45,detective.z,detective.angle]];
     for(const sign of [-1,1]){
@@ -223,6 +240,7 @@ export function startKitchen({open,nearby,message,paused,canceled}){
   }
   requestAnimationFrame(frame);
   return {
+    heatStove(){stoveSteamUntil=now+3.2;},
     travel:id=>{const station=stations.find(s=>s.id===id);if(station)travel(station);},
     celebrate(){pose.kind="reward";pose.until=now+1.4;},
     reset(){Object.assign(camera,initial);},

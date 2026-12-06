@@ -3,19 +3,23 @@ import {readFile} from "node:fs/promises";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {resolve,sep,extname} from "node:path";
 import {investigate,askSprout} from "./src/zhihu.mjs";
+import {createZhihuAccount} from "./src/zhihu-account.mjs";
+import {labMotion} from "./scripts/lab-motion.mjs";
 
 const root=fileURLToPath(new URL("./public/",import.meta.url));
-const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8"};
+const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".webp":"image/webp"};
 const json=(res,status,data)=>{res.writeHead(status,{"Content-Type":types[".json"],"Cache-Control":"no-store"});res.end(JSON.stringify(data));};
 
 export function createGameServer(config={}){
   const limits=new Map();
   const cache=new Map();
+  const zhihuAccount=createZhihuAccount(config);
   return createServer(async(req,res)=>{
     try{
       const url=new URL(req.url,"http://localhost");
       res.setHeader("X-Content-Type-Options","nosniff");
       res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
+      if(await zhihuAccount(req,res,url))return;
       if(req.method!=="GET"){res.setHeader("Allow","GET");json(res,405,{error:"此地址只接受 GET。"});return;}
       if(url.pathname==="/favicon.ico"){res.writeHead(204);res.end();return;}
       if(url.pathname==="/api/status"){
@@ -48,7 +52,8 @@ export function createGameServer(config={}){
       if(!filename.startsWith(resolve(root)+sep)||!types[extname(filename)]){
         json(res,404,{error:"找不到文件。"});return;
       }
-      const bytes=await readFile(filename);
+      const source=await readFile(filename);
+      const bytes=url.pathname==="/kitchen.mjs" ? labMotion(source.toString("utf8")) : source;
       res.writeHead(200,{"Content-Type":types[extname(filename)]});
       res.end(bytes);
     }catch(error){
@@ -59,6 +64,7 @@ export function createGameServer(config={}){
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const port=Number(process.env.PORT||3000),host=process.env.HOST||"127.0.0.1";
-  createGameServer({secret:process.env.ZHIHU_ACCESS_SECRET,model:process.env.FOOD_QUEST_ZHIDA_MODEL})
+  createGameServer({secret:process.env.ZHIHU_ACCESS_SECRET,model:process.env.FOOD_QUEST_ZHIDA_MODEL,
+    appId:process.env.ZHIHU_APP_ID||"1331",appKey:process.env.ZHIHU_APP_KEY,redirectUri:process.env.ZHIHU_REDIRECT_URI})
     .listen(port,host,()=>console.log("Food Quest · http://"+host+":"+port));
 }

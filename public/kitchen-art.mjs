@@ -1,5 +1,5 @@
 import {Mesh} from "./render.mjs";
-import {stations,furniture} from "./world-layout.mjs";
+import {stations,furniture,fridgePose} from "./world-layout.mjs";
 import {sidePantry,boardDetails} from "./kitchen-dressing.mjs";
 import {paint,placed,carved,plant,cup,vessel,cabinetry} from "./miniatures.mjs";
 import {sink,oven,rangeHood,toolRail,dining,refrigerator} from "./room-furniture.mjs";
@@ -28,8 +28,21 @@ function windowView(m,curtain,x){
   plant(m,x+1.46,1.728,z+.22,.53);
 }
 function frame(m,s){
-  const {id}=s,w=id==="stars"?2.78:id==="body"?1.92:1.68;
+  const {id}=s,w=id==="stars"?2.78:1.68;
   const board=new Mesh(),y=2.73;
+  if(id==="body"){
+    const width=1.75,height=width*540/480,cy=2.03;
+    carved(board,0,cy,0,width+.12,height+.12,.15,.06,walnut);
+    board.box(0,cy,.084,width,height,.035,cream);
+    const corners=[[-width/2,cy+height/2,0,0],[-width/2,cy-height/2,0,1],
+      [width/2,cy-height/2,1,1],[width/2,cy+height/2,1,0]];
+    for(const index of [0,1,2,0,2,3]){
+      const [x,y,u,v]=corners[index];
+      board.values.push(x,y,.11,-1,u,v);
+    }
+    placed(m,board,-6.87,.09,s.z,Math.PI/2);
+    return;
+  }
   carved(board,0,1.93,0,w,1.53,.15,.065,walnut);
   board.box(0,1.93,.084,w-.12,1.40,.038,id==="stars"?"#566d70":milk);
   if(id==="stars"){
@@ -37,14 +50,6 @@ function frame(m,s){
     pts.forEach(([a,b],i)=>{if(i)board.line([...pts[i-1],.13],[a,b,.13],.023,"#bacabd");
       board.orb(a,b,.14,.093,.093,.030,"#f6cf7d",0,14,8);});
     for(let i=0;i<16;i++)board.orb(Math.sin(i*5.37)*1.24,1.92+Math.cos(i*8.79)*.54,.13,.033,.033,.02,cream,0,8,4);
-  }else if(id==="body"){
-    board.orb(0,2.31,.13,.27,.30,.06,"#d8ac93");
-    board.orb(0,1.97,.13,.40,.48,.06,sage);
-    for(const s of [-1,1]){
-      board.line([s*.13,2.12,.15],[s*.34,1.88,.15],.075,sage);
-      board.line([s*.09,1.83,.15],[s*.16,1.50,.15],.09,sage);
-    }
-    board.orb(.045,1.98,.173,.12,.17,.04,rose);
   }else{
     for(let i=0;i<3;i++){
       const x=(i-1)*.39,yy=1.91+(i%2)*.19;
@@ -118,7 +123,13 @@ export function kitchenArt(){
   plant(m,corner.x,1.32,corner.z,.9);
   pantryCart(m,find("cart"));sideboard(m,find("sideboard"));
   for(const s of stations){
-    if(s.id==="fridge"){refrigerator(m,door,s);produce(m,s.x+.21,2.641,s.z+.04);continue;}
+    if(s.id==="fridge"){
+      const unit=new Mesh();
+      refrigerator(unit,door,{x:0,z:0,w:fridgePose.width,d:fridgePose.depth});
+      produce(unit,.21,2.641,.04);
+      placed(m,unit,s.x,0,s.z,fridgePose.yaw);
+      continue;
+    }
     if(s.id==="stove"){oven(m,lid,s.x,s.z);rangeHood(m,s.x,-5.24);continue;}
     if(s.id==="island"||s.id==="lab"){
       cabinetry(m,s.x,s.z,s.w,s.d,s.id==="island"?sage:cream);
