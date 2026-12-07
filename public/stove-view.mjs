@@ -220,7 +220,7 @@ export function mountStove(root,{state,travel,sendToLab,celebrate,heat}){
       const ignite=button("开火",()=>fire(pair),"primary stove-fire");ignite.disabled=busy;
       const track=el("div","stove-heat-track",el("i"));
       if(busy)track.setAttribute("aria-label","烹调进行中");
-      cooking.replaceChildren(el("h3","",pot,"烹调样品"),el("div","actions",ignite),busy?track:null);
+      cooking.replaceChildren(el("h3","",pot,"烹调样品"),el("div","actions",ignite),...(busy?[track]:[]));
     }
     comparison.hidden=!isCooked;
     notebook.hidden=!isCooked;

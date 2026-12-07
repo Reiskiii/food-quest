@@ -40,8 +40,9 @@ galaxyBranches.forEach(({id,color,topics},i) => {
   const children=topics.map(([topic,...leaves],j) => {
     const [x,y]=topicPositions[i][j];
     const outward=Math.sign(x);
+    const leafX=x+outward*(180+j*180);
     return point(topic,color,x,y,leaves.map((leaf,k) =>
-      point(leaf,color,x+outward*(k===1?190:134),y+(k-1)*51)
+      point(leaf,color,leafX,y+(k-1)*105)
     ));
   });
   origin.children.push(point(id,color,...firstPositions[i],children));
